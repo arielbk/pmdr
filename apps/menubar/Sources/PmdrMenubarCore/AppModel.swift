@@ -317,7 +317,8 @@ public final class AppModel {
         let optimistic = OptimisticTimerStatus.starting(
             durationMs: config.focusMinutes * 60_000,
             nowMs: nowMs(),
-            project: project
+            project: project,
+            todayFocusBlocks: todayFocusBlocks
         )
         return perform(optimistic: optimistic) {
             try await $0.start(project: project, forceUnassigned: project == nil)

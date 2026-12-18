@@ -32,7 +32,14 @@ public enum OptimisticTimerStatus {
         ))
     }
 
-    public static func starting(durationMs: Int, nowMs: Int, project: String?) -> Status {
+    /// `todayFocusBlocks` carries today's progress across the start, so the
+    /// count and dots don't blank out until the CLI's own status lands.
+    public static func starting(
+        durationMs: Int,
+        nowMs: Int,
+        project: String?,
+        todayFocusBlocks: Int
+    ) -> Status {
         .running(.init(
             remainingMs: durationMs,
             endsAt: nowMs + durationMs,
@@ -40,6 +47,7 @@ public enum OptimisticTimerStatus {
             startedAt: nowMs,
             phase: .focus,
             completedFocusBlocks: 0,
+            todayFocusBlocks: todayFocusBlocks,
             project: project
         ))
     }
