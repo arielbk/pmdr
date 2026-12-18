@@ -65,7 +65,8 @@ apps/menubar/
 │   │   ├── Tokens.swift         # colors (incl. phase), spacing, radii, type styles
 │   │   ├── Motion.swift         # animation presets + transitions (see migration brief)
 │   │   ├── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
-│   │   └── FloatingTimerTokens.swift # tokens only the floating timer uses
+│   │   ├── FloatingTimerTokens.swift # tokens only the floating timer uses
+│   │   └── InsightsTokens.swift # project chart palette + window card surface
 │   ├── FloatingTimer/
 │   │   └── FloatingTimerView.swift # SwiftUI floating timer: countdown, dots, hover controls
 │   ├── BrandIcon.swift          # tomato template image + monospaced menu-bar title
@@ -73,9 +74,13 @@ apps/menubar/
 │   ├── LoginItemSetting.swift   # shared "Launch at login" settings label
 │   ├── MainMenu.swift           # hidden Edit menu so ⌘C/⌘V work in text fields
 │   ├── SettingsWindowController.swift  # Settings window (AppKit)
-│   ├── InsightsWindowController.swift  # Insights window (AppKit)
-│   ├── InsightsVisualizations.swift    # Insights charts (AppKit)
-│   ├── ManageProjectsWindowController.swift # Manage projects window (AppKit)
+│   ├── Insights/
+│   │   ├── InsightsWindowController.swift # window shell; loads once per open
+│   │   └── InsightsView.swift   # SwiftUI + Swift Charts: ranges, summary, daily bars, project mix
+│   ├── ManageProjects/
+│   │   ├── ManageProjectsWindowController.swift # window shell; re-lists on open
+│   │   └── ManageProjectsView.swift # SwiftUI List: inline rename, archive, add
+│   ├── WindowPresentation.swift # frame autosave + bring-to-front from the accessory app
 │   ├── CapturePanelController.swift    # quick-note capture overlay
 │   ├── NoteHistoryListView.swift # scrollable "Today · N" note history views
 │   ├── FloatingTimerPanelController.swift # thin NSPanel shell: position, hover, keyability
@@ -91,6 +96,8 @@ apps/menubar/
 │       ├── OptimisticTimerStatus.swift # expected Status after start/pause/resume/stop
 │       ├── OverlaySurface.swift # shared dark surface for both floating overlays
 │       ├── PhaseNotifier.swift  # maps poller events to native banners (focus end, break end)
+│       ├── InsightsViewModel.swift # Insights state: range presets, reports, chart data, stale-load guard
+│       ├── ProjectsViewModel.swift # Manage projects state: rename/archive/add via CLI, validation
 │       ├── PmdrClient.swift     # typed Swift client for the `pmdr` CLI
 │       ├── StatusPoller.swift   # actor that polls PmdrClient + emits change/phase events
 │       └── TitleFormatter.swift # pure Status → "M:SS" / "" formatter
