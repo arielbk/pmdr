@@ -45,7 +45,7 @@ The app is configured with `LSUIElement = true`, so it appears only in the menub
 | ⌘, | menubar popover | Open Settings |
 | ⌘Q | menubar popover | Quit |
 
-The three global bindings can be changed in **Settings**. Their defaults and persistence live in `HotkeyManager.swift`; the panel-local ⌘/ is the disclosure control's key equivalent in `CapturePanelController`.
+The three global bindings can be changed in **Settings**. Their defaults and persistence live in `PmdrMenubarCore/HotkeyShortcut.swift`; registration in `HotkeyManager.swift`; the panel-local ⌘/ is the disclosure control's key equivalent in `CapturePanelController`.
 
 ## Layout
 
@@ -67,10 +67,11 @@ apps/menubar/
 │   │   └── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
 │   ├── AppModelFloatingTimerActions.swift # routes floating timer buttons to AppModel
 │   ├── BrandIcon.swift          # tomato template image + monospaced menu-bar title
-│   ├── HotkeyManager.swift      # configurable global shortcut registration + persistence
-│   ├── LoginItemSetting.swift   # shared "Launch at login" settings label
+│   ├── HotkeyManager.swift      # Carbon global-hotkey registration + ShortcutRecorderButton
 │   ├── MainMenu.swift           # hidden Edit menu so ⌘C/⌘V work in text fields
-│   ├── SettingsWindowController.swift  # Settings window (AppKit)
+│   ├── Settings/
+│   │   ├── SettingsView.swift   # SwiftUI live-apply form + wrapped shortcut recorder
+│   │   └── SettingsWindowController.swift # NSWindow shell hosting SettingsView
 │   ├── InsightsWindowController.swift  # Insights window (AppKit)
 │   ├── InsightsVisualizations.swift    # Insights charts (AppKit)
 │   ├── ManageProjectsWindowController.swift # Manage projects window (AppKit)
@@ -81,6 +82,8 @@ apps/menubar/
 │       ├── AppModel.swift       # @Observable single source of truth: status, projects, config, intents
 │       ├── ObservationLoop.swift # re-runs AppKit render code when observed AppModel state changes
 │       ├── CountdownTickScheduler.swift # per-second tick aligned to the countdown
+│       ├── HotkeyShortcut.swift  # shortcut/HotkeySettings value types, slots, persistence
+│       ├── SettingsModel.swift   # Settings state: clamping, debounced live-apply writes, shortcut conflicts
 │       ├── LoginItemToggle.swift # cached launch-at-login state, toggled via `pmdr app login`
 │       ├── LoginShellEnvironment.swift # resolves user login-shell PATH for CLI subprocesses
 │       ├── MenuBarIconStyle.swift # Status → icon weight / dimming / VoiceOver label

@@ -142,32 +142,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     }
 
     private func showSettings() {
-        if settingsController == nil {
-            settingsController = SettingsWindowController(
-                client: client,
-                onSaved: { [weak self] shortcuts in
-                    guard let self else { return }
-                    self.applyHotkeySettings(shortcuts)
-                    Task {
-                        try? await self.model.refresh()
-                        await self.loginItemToggle?.refresh()
-                    }
-                },
-                onShortcutRecordingChanged: { [weak self] isRecording in
-                    self?.setHotkeysSuspended(isRecording)
-                }
-            )
+        let controller = settingsController ?? makeSettingsController()
+        settingsController = controller
+        // Already open: just bring it forward, keeping any in-progress edit.
+        guard !controller.isVisible else {
+            controller.show()
+            return
         }
         Task {
+            // Let writes flushed on the last close land before re-reading.
+            await controller.model.pendingWrites?.value
             await loginItemToggle?.refresh()
             // Falls back to the last known config if the CLI read fails.
             try? await model.refresh()
-            settingsController?.show(
+            controller.model.load(
                 config: model.config,
-                loginItemEnabled: loginItemToggle?.isEnabled ?? false,
-                hotkeySettings: hotkeySettings
+                launchAtLogin: loginItemToggle?.isEnabled ?? false,
+                shortcuts: hotkeySettings
             )
+            controller.show()
         }
+    }
+
+    private func makeSettingsController() -> SettingsWindowController {
+        let settings = SettingsModel(
+            writer: client,
+            loginItem: loginItemToggle,
+            previewSound: { NSSound(named: NSSound.Name($0))?.play() },
+            onConfigCommitted: { [weak self] config in self?.model.applyConfig(config) },
+            applyShortcuts: { [weak self] shortcuts in self?.applyHotkeySettings(shortcuts) ?? false },
+            onRecordingChanged: { [weak self] isRecording in self?.setHotkeysSuspended(isRecording) }
+        )
+        return SettingsWindowController(model: settings)
     }
 
     private func openNotificationSettings() {
@@ -227,22 +233,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     private func setHotkeysSuspended(_ suspended: Bool) {
         if suspended {
             hotkeyManager?.unregisterAll()
-        } else {
+        } else if hotkeyManager?.isRegistered != true {
+            // A shortcut recorded during the suspension already re-registered.
             _ = registerHotkeys(hotkeySettings, surfaceFailure: false)
         }
     }
 
-    private func applyHotkeySettings(_ settings: HotkeySettings) {
-        guard settings != hotkeySettings else { return }
+    /// Registers and persists new shortcuts (Settings live-apply). On failure
+    /// the previous ones are restored and Settings shows the error inline.
+    private func applyHotkeySettings(_ settings: HotkeySettings) -> Bool {
+        guard settings != hotkeySettings else { return true }
         let previous = hotkeySettings
         hotkeyManager = nil
-        if registerHotkeys(settings) {
+        if registerHotkeys(settings, surfaceFailure: false) {
             hotkeySettings = settings
             hotkeySettingsStore.save(settings)
             didShowHotkeyAlert = false
-        } else {
-            _ = registerHotkeys(previous, surfaceFailure: false)
+            return true
         }
+        _ = registerHotkeys(previous, surfaceFailure: false)
+        return false
     }
 
     // MARK: Alerts
