@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import os.log
 import PmdrMenubarCore
+import SwiftUI
 
 /// Wiring only: builds the CLI client and `AppModel`, the status item +
 /// popover, the overlay panels, the AppKit windows and the global hotkeys.
@@ -12,7 +13,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     private var model: AppModel!
     private var statusItemController: StatusItemController?
     private var floatingTimerPanelController: FloatingTimerPanelController?
-    private var floatingTimerActions: AppModelFloatingTimerActions?
     private var capturePanelController: CapturePanelController?
     private var manageProjectsController: ManageProjectsWindowController?
     private var insightsController: InsightsWindowController?
@@ -74,19 +74,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     // MARK: Panels
 
     private func makePanels(model: AppModel, client: PmdrClient) {
-        let actions = AppModelFloatingTimerActions(model: model, router: self)
-        floatingTimerActions = actions
-        let floatingTimer = FloatingTimerPanelController(actions: actions)
-        floatingTimerPanelController = floatingTimer
-        observations.append(ObservationLoop {
-            floatingTimer.configureGoal(
-                dailyGoal: model.config.dailyGoal,
-                longBreakEvery: model.config.longBreakEvery
-            )
-        })
-        observations.append(ObservationLoop {
-            floatingTimer.update(status: model.status, lastProject: model.lastUsedProject, at: model.now)
-        })
+        let floatingTimerState = FloatingTimerState(model: model)
+        floatingTimerPanelController = FloatingTimerPanelController(state: floatingTimerState) { [weak self] hide in
+            AnyView(FloatingTimerView(
+                state: floatingTimerState,
+                actions: FloatingTimerViewActions(
+                    hide: hide,
+                    open: { self?.open($0) },
+                    quit: { self?.quit() }
+                )
+            ))
+        }
 
         capturePanelController = CapturePanelController(
             onSubmit: { text in model.writeNote(text) },
