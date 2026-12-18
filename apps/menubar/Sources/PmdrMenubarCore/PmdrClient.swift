@@ -341,6 +341,12 @@ public struct PmdrClient: Sendable {
         _ = try await run(arguments: Self.appLoginArguments(enable: enabled))
     }
 
+    /// `pmdr project add <name>` — creates the project without starting or
+    /// switching to it. The CLI rejects blank, reserved and duplicate names.
+    public func addProject(_ name: String) async throws {
+        _ = try await run(arguments: ["project", "add", name])
+    }
+
     public func archiveProject(_ name: String) async throws {
         _ = try await run(arguments: ["project", "archive", name])
     }
