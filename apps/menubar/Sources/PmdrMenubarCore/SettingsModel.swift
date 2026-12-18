@@ -360,18 +360,18 @@ public final class SettingsModel {
         apply(next)
     }
 
-    /// Every setting back to its default, applied at once (including turning
-    /// launch at login off).
+    /// Timer, sound and shortcut settings back to their defaults, applied at
+    /// once. Launch at login is left alone: it's a system integration the user
+    /// chose, not a preference with a default.
     public func restoreDefaults() {
         shortcutConflict = nil
         values = SettingsValues(config: .defaults)
         flush()
         if shortcuts != .defaults { apply(.defaults) }
-        if launchAtLogin { setLaunchAtLogin(false) }
     }
 
     public var isAtDefaults: Bool {
-        values == SettingsValues(config: .defaults) && shortcuts == .defaults && !launchAtLogin
+        values == SettingsValues(config: .defaults) && shortcuts == .defaults
     }
 
     /// Writes any debounced change now.

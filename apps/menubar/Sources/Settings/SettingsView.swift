@@ -74,7 +74,7 @@ struct SettingsView: View {
         ) {
             Button("Restore Defaults", role: .destructive) { model.restoreDefaults() }
         } message: {
-            Text("Timer lengths, sounds and keyboard shortcuts go back to their defaults, and \(SettingsModel.loginItemTitle) is turned off. Changes apply immediately.")
+            Text("Timer lengths, sounds and keyboard shortcuts go back to their defaults. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
         }
     }
 

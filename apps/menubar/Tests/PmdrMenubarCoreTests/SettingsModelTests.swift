@@ -373,7 +373,7 @@ final class SettingsModelTests: XCTestCase {
 
     // MARK: Restore defaults
 
-    func test_restore_defaults_applies_everything_live() async {
+    func test_restore_defaults_applies_live_and_keeps_launch_at_login() async {
         let custom = PmdrConfig(focusMinutes: 50, shortBreakMinutes: 10, longBreakMinutes: 15,
                                 longBreakEvery: 4, dailyGoal: 8, focusEndSound: "Hero", breakEndSound: "Submarine")
         login.state = true
@@ -391,8 +391,9 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(writer.writes.map(\.key), ["focusMinutes", "shortBreakMinutes", "focusEndSound"])
         XCTAssertEqual(model.values, SettingsValues(config: .defaults))
         XCTAssertEqual(appliedShortcuts.last, .defaults)
-        XCTAssertEqual(login.writes, [false])
-        XCTAssertTrue(model.isAtDefaults)
+        XCTAssertEqual(login.writes, [], "restore leaves launch at login alone")
+        XCTAssertTrue(model.launchAtLogin)
+        XCTAssertTrue(model.isAtDefaults, "launch at login isn't a default-able preference")
         XCTAssertEqual(sleeper.requested, [], "restore doesn't wait on the debounce")
     }
 }
