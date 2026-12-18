@@ -20,8 +20,10 @@ fi
 cd "$repo_root/apps/menubar"
 xcodegen generate
 
-# No -destination: Release already builds universal (x86_64 + arm64).
-xcodebuild -quiet -scheme pmdr-menubar -configuration Release build
+# Ask for both architectures outright: newer Xcode on Apple-silicon CI runners
+# was building arm64 only from the Release defaults, and the zip must be universal.
+xcodebuild -quiet -scheme pmdr-menubar -configuration Release \
+  ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build
 
 built_dir=$(xcodebuild -scheme pmdr-menubar -configuration Release -showBuildSettings \
   | awk -F' = ' '/ BUILT_PRODUCTS_DIR /{print $2; exit}')

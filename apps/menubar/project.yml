@@ -2,14 +2,14 @@ name: pmdr-menubar
 options:
   bundleIdPrefix: dev.pmdr
   deploymentTarget:
-    macOS: "13.0"
+    macOS: "14.0"
   createIntermediateGroups: true
   defaultConfig: Debug
 
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
     ENABLE_HARDENED_RUNTIME: NO
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: "-"
@@ -62,14 +62,10 @@ targets:
       - path: Tests/PmdrMenubarCoreTests
       - path: Sources/HotkeyManager.swift
       - path: Sources/FloatingTimerPanelController.swift
-      - path: Sources/CapturePanelController.swift
-      - path: Sources/NoteHistoryListView.swift
+      - path: Sources/CapturePanel
+      - path: Sources/Design
       - path: Sources/BrandIcon.swift
       - path: Sources/MainMenu.swift
-      - path: Sources/LoginItemSetting.swift
-      - path: Sources/NotificationWarningMenuItem.swift
-      - path: Sources/InsightsWindowController.swift
-      - path: Sources/InsightsVisualizations.swift
     dependencies:
       - target: PmdrMenubarCore
     settings:

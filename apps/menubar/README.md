@@ -6,7 +6,7 @@ Lives outside the Turbo pipeline — separate Xcode toolchain.
 
 ## Requirements
 
-- macOS 13+
+- macOS 14+
 - Xcode 15+
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) — `brew install xcodegen`
 
@@ -30,7 +30,7 @@ pnpm menubar:gen
 open apps/menubar/pmdr-menubar.xcodeproj
 ```
 
-The app is configured with `LSUIElement = true`, so it appears only in the menubar — no Dock icon, no main window. Click the `pmdr` item in the menubar and choose **Quit** (⌘Q) to terminate.
+The app is configured with `LSUIElement = true`, so it appears only in the menubar — no Dock icon, no main window. Click the `pmdr` item in the menubar to open its popover, and choose **Quit pmdr** (⌘Q) to terminate.
 
 ## Keys
 
@@ -38,13 +38,14 @@ The app is configured with `LSUIElement = true`, so it appears only in the menub
 | --- | --- | --- |
 | ⌃⌥⌘N | anywhere | Summon or dismiss the note capture panel |
 | ⌃⌥⌘P | anywhere | Summon or dismiss the floating timer |
-| ⌥⌘Return | anywhere | Start / pause / resume the timer |
+| ⌥⌘Return | anywhere | Start / pause / resume the timer (opens the popover if there's no project to resume) |
 | ⌘/ | capture panel | Toggle today's note history open and closed |
 | Return | capture panel | Save the note (`pmdr note …`) and dismiss |
 | Escape | capture panel | Dismiss without saving |
-| ⌘Q | menubar menu | Quit |
+| ⌘, | menubar popover | Open Settings |
+| ⌘Q | menubar popover | Quit |
 
-The three global bindings can be changed in **Settings**. Their defaults and persistence live in `HotkeyManager.swift`; the panel-local ⌘/ is the disclosure control's key equivalent in `CapturePanelController`.
+The three global bindings can be changed in **Settings**. Their defaults and persistence live in `PmdrMenubarCore/HotkeyShortcut.swift`; registration in `HotkeyManager.swift`; the panel-local ⌘/ is the disclosure button's `keyboardShortcut` in `CapturePanel/CaptureView.swift`.
 
 ## Layout
 
@@ -55,19 +56,54 @@ apps/menubar/
 │   └── Info.plist               # LSUIElement = true (menubar-only app)
 ├── Sources/
 │   ├── main.swift               # app entry point, installs AppDelegate
-│   ├── AppDelegate.swift        # NSStatusItem + menu, drives the poller + tick timer
-│   ├── HotkeyManager.swift      # configurable global shortcut registration + persistence
-│   ├── LoginItemSetting.swift   # shared "Launch at login" settings label
-│   ├── NotificationWarningMenuItem.swift # menu item shown when notification permission is missing
-│   ├── CapturePanelController.swift    # quick-note capture overlay
-│   ├── NoteHistoryListView.swift # scrollable "Today · N" note history views
-│   ├── FloatingTimerPanelController.swift # floating timer overlay
+│   ├── AppDelegate.swift        # wiring: client, AppModel, status item, panels, windows, hotkeys
+│   ├── AppRouting.swift         # AppDestination + router protocol surfaces use to open windows
+│   ├── StatusItemController.swift # NSStatusItem (observes AppModel) + NSPopover host
+│   ├── Popover/
+│   │   └── PopoverView.swift    # SwiftUI popover: ring, controls, project picker, links
+│   ├── Design/                  # shared SwiftUI tokens — use these, don't hard-code
+│   │   ├── Tokens.swift         # colors (incl. phase), spacing, radii, type styles
+│   │   ├── Motion.swift         # animation presets + transitions (see migration brief)
+│   │   ├── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
+│   │   ├── CapturePanelTokens.swift # capture panel type styles + history motion
+│   │   ├── FloatingTimerTokens.swift # tokens only the floating timer uses
+│   │   └── InsightsTokens.swift # project chart palette + window card surface
+│   ├── FloatingTimer/
+│   │   └── FloatingTimerView.swift # SwiftUI floating timer: countdown, dots, hover controls
+│   ├── BrandIcon.swift          # tomato template image + monospaced menu-bar title
+│   ├── HotkeyManager.swift      # Carbon global-hotkey registration + ShortcutRecorderButton
+│   ├── MainMenu.swift           # hidden Edit menu so ⌘C/⌘V work in text fields
+│   ├── Settings/
+│   │   ├── SettingsView.swift   # SwiftUI live-apply form + wrapped shortcut recorder
+│   │   └── SettingsWindowController.swift # NSWindow shell hosting SettingsView
+│   ├── Insights/
+│   │   ├── InsightsWindowController.swift # window shell; loads once per open
+│   │   └── InsightsView.swift   # SwiftUI + Swift Charts: ranges, summary, daily bars, project mix
+│   ├── ManageProjects/
+│   │   ├── ManageProjectsWindowController.swift # window shell; re-lists on open
+│   │   └── ManageProjectsView.swift # SwiftUI List: inline rename, archive, add
+│   ├── WindowPresentation.swift # frame autosave + bring-to-front from the accessory app
+│   ├── CapturePanel/
+│   │   ├── CapturePanelController.swift # thin NSPanel shell: keyability, spaces, position, resize
+│   │   └── CaptureView.swift    # SwiftUI capture content + "Today · N" history disclosure
+│   ├── FloatingTimerPanelController.swift # thin NSPanel shell: position, hover, keyability
 │   └── PmdrMenubarCore/         # framework consumed by the app + tests
+│       ├── AppModel.swift       # @Observable single source of truth: status, projects, config, intents
+│       ├── FloatingTimerState.swift # floating timer presentation + hover / new-project state
+│       ├── ObservationLoop.swift # re-runs AppKit render code when observed AppModel state changes
+│       ├── CountdownTickScheduler.swift # per-second tick aligned to the countdown
+│       ├── HotkeyShortcut.swift  # shortcut/HotkeySettings value types, slots, persistence
+│       ├── SettingsModel.swift   # Settings state: clamping, debounced live-apply writes, shortcut conflicts
 │       ├── LoginItemToggle.swift # cached launch-at-login state, toggled via `pmdr app login`
 │       ├── LoginShellEnvironment.swift # resolves user login-shell PATH for CLI subprocesses
+│       ├── MenuBarIconStyle.swift # Status → icon weight / dimming / VoiceOver label
+│       ├── CapturePanelState.swift # capture draft, today's notes, history disclosure + sizing
 │       ├── NoteHistory.swift     # newest-first ordering + localized capture times
+│       ├── OptimisticTimerStatus.swift # expected Status after start/pause/resume/stop
 │       ├── OverlaySurface.swift # shared dark surface for both floating overlays
 │       ├── PhaseNotifier.swift  # maps poller events to native banners (focus end, break end)
+│       ├── InsightsViewModel.swift # Insights state: range presets, reports, chart data, stale-load guard
+│       ├── ProjectsViewModel.swift # Manage projects state: rename/archive/add via CLI, validation
 │       ├── PmdrClient.swift     # typed Swift client for the `pmdr` CLI
 │       ├── StatusPoller.swift   # actor that polls PmdrClient + emits change/phase events
 │       └── TitleFormatter.swift # pure Status → "M:SS" / "" formatter

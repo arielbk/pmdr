@@ -1,0 +1,329 @@
+import XCTest
+@testable import PmdrMenubarCore
+
+@MainActor
+final class ProjectsViewModelTests: XCTestCase {
+    func test_refresh_listsArchivedToo_andPublishesToTheAppModel() async {
+        let client = StubProjects([project("Alpha"), project("Old", archived: true)])
+        var published: [[ProjectRecord]] = []
+        let model = ProjectsViewModel(client: client) { published.append($0) }
+
+        await model.refresh()
+
+        XCTAssertEqual(model.visibleProjects.map(\.name), ["Alpha", "Old"])
+        XCTAssertEqual(published.last?.map(\.name), ["Alpha", "Old"])
+        let calls = await client.calls
+        XCTAssertEqual(calls, [.list(includeArchived: true)])
+    }
+
+    func test_hidingArchived_filtersLocally() async {
+        let client = StubProjects([project("Alpha"), project("Old", archived: true)])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.showArchived = false
+
+        XCTAssertEqual(model.visibleProjects.map(\.name), ["Alpha"])
+        XCTAssertEqual(model.archivedCount, 1)
+    }
+
+    func test_emptyMessages() async {
+        let model = ProjectsViewModel(client: StubProjects([]))
+        XCTAssertNil(model.emptyMessage, "no placeholder before the first load")
+
+        await model.refresh()
+        XCTAssertEqual(model.emptyMessage, "No projects yet. Add one below.")
+
+        let archivedOnly = ProjectsViewModel(client: StubProjects([project("Old", archived: true)]))
+        await archivedOnly.refresh()
+        archivedOnly.showArchived = false
+        XCTAssertEqual(archivedOnly.emptyMessage, "All projects are archived.")
+    }
+
+    func test_commitRename_callsCLIWithTrimmedName_andRefreshes() async {
+        let client = StubProjects([project("Alpha")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.beginRename("Alpha")
+        XCTAssertEqual(model.renamingProject, "Alpha")
+        XCTAssertEqual(model.renameDraft, "Alpha")
+        model.renameDraft = "  Beta  "
+        await model.commitRename()
+
+        XCTAssertNil(model.renamingProject)
+        XCTAssertEqual(model.projects.map(\.name), ["Beta"])
+        let calls = await client.calls
+        XCTAssertEqual(calls, [
+            .list(includeArchived: true),
+            .rename("Alpha", "Beta"),
+            .list(includeArchived: true),
+        ])
+    }
+
+    func test_cancelRename_revertsWithoutCallingCLI() async {
+        let client = StubProjects([project("Alpha")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.beginRename("Alpha")
+        model.renameDraft = "Something else"
+        model.cancelRename()
+        // Focus leaving the field after Escape must not commit the draft.
+        await model.commitRename()
+
+        XCTAssertNil(model.renamingProject)
+        XCTAssertEqual(model.projects.map(\.name), ["Alpha"])
+        let calls = await client.calls
+        XCTAssertEqual(calls, [.list(includeArchived: true)])
+    }
+
+    func test_commitRename_blankOrUnchanged_isANoOp() async {
+        let client = StubProjects([project("Alpha")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.beginRename("Alpha")
+        model.renameDraft = "   "
+        await model.commitRename()
+        model.beginRename("Alpha")
+        model.renameDraft = "Alpha "
+        await model.commitRename()
+
+        let calls = await client.calls
+        XCTAssertEqual(calls, [.list(includeArchived: true)])
+        XCTAssertNil(model.errorMessage)
+    }
+
+    func test_commitRename_toAnExistingName_showsErrorWithoutCallingCLI() async {
+        let client = StubProjects([project("Alpha"), project("Beta", archived: true)])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.beginRename("Alpha")
+        model.renameDraft = "beta"
+        await model.commitRename()
+
+        XCTAssertEqual(model.errorMessage, "“Beta” already exists (archived).")
+        XCTAssertEqual(model.projects.map(\.name), ["Alpha", "Beta"])
+        let calls = await client.calls
+        XCTAssertEqual(calls, [.list(includeArchived: true)])
+    }
+
+    func test_commitRename_caseOnlyChange_isAllowed() async {
+        let client = StubProjects([project("alpha")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.beginRename("alpha")
+        model.renameDraft = "Alpha"
+        await model.commitRename()
+
+        XCTAssertNil(model.errorMessage)
+        let calls = await client.calls
+        XCTAssertTrue(calls.contains(.rename("alpha", "Alpha")))
+    }
+
+    func test_renameFailure_surfacesCLIErrorAndRestoresFromRefresh() async {
+        let client = StubProjects([project("Alpha")])
+        await client.fail(.nonZeroExit(code: 1, stderr: "Project \"Alpha\" not found\n"))
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.beginRename("Alpha")
+        model.renameDraft = "Beta"
+        await model.commitRename()
+
+        XCTAssertEqual(model.errorMessage, "Project \"Alpha\" not found")
+        XCTAssertEqual(model.projects.map(\.name), ["Alpha"])
+        model.dismissError()
+        XCTAssertNil(model.errorMessage)
+    }
+
+    func test_toggleArchived_archivesAndUnarchives() async {
+        let client = StubProjects([project("Alpha"), project("Old", archived: true)])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        XCTAssertEqual(model.archiveActionTitle(for: model.projects[0]), "Archive")
+        XCTAssertEqual(model.archiveActionTitle(for: model.projects[1]), "Unarchive")
+        await model.toggleArchived(model.projects[0])
+        await model.toggleArchived(model.projects[1])
+
+        XCTAssertEqual(model.projects.map(\.archived), [true, false])
+        let calls = await client.calls
+        XCTAssertEqual(calls.filter { $0 != .list(includeArchived: true) }, [.archive("Alpha"), .unarchive("Old")])
+    }
+
+    func test_toggleArchived_marksRowBusyAndOptimisticWhileInFlight() async {
+        let client = StubProjects([project("Alpha")])
+        let gate = ProjectsGate()
+        await client.hold(gate)
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        let task = Task { await model.toggleArchived(model.projects[0]) }
+        while !model.isBusy("Alpha") { await Task.yield() }
+
+        XCTAssertTrue(model.projects[0].archived, "applied before the CLI returns")
+        await model.toggleArchived(model.projects[0]) // ignored while busy
+        await gate.open()
+        await task.value
+
+        XCTAssertFalse(model.isBusy("Alpha"))
+        let calls = await client.calls
+        XCTAssertEqual(calls.filter { $0 == .archive("Alpha") || $0 == .unarchive("Alpha") }, [.archive("Alpha")])
+    }
+
+    func test_addProject_createsOnly_clearsField_andRefreshes() async {
+        let client = StubProjects([project("Alpha")])
+        var published: [[ProjectRecord]] = []
+        let model = ProjectsViewModel(client: client) { published.append($0) }
+        await model.refresh()
+
+        model.newProjectName = "  Gamma "
+        XCTAssertTrue(model.canAdd)
+        await model.addProject()
+
+        XCTAssertEqual(model.newProjectName, "")
+        XCTAssertEqual(model.projects.map(\.name), ["Alpha", "Gamma"])
+        XCTAssertEqual(published.last?.map(\.name), ["Alpha", "Gamma"])
+        let calls = await client.calls
+        XCTAssertEqual(calls, [.list(includeArchived: true), .add("Gamma"), .list(includeArchived: true)])
+    }
+
+    func test_addProject_validation() async {
+        let model = ProjectsViewModel(client: StubProjects([project("Alpha")]))
+        await model.refresh()
+
+        model.newProjectName = "   "
+        XCTAssertFalse(model.canAdd)
+        XCTAssertNil(model.addValidationMessage, "blank just disables, no nagging")
+
+        model.newProjectName = "ALPHA"
+        XCTAssertFalse(model.canAdd)
+        XCTAssertEqual(model.addValidationMessage, "“Alpha” already exists.")
+
+        model.newProjectName = "(Unassigned)"
+        XCTAssertEqual(model.addValidationMessage, "“(unassigned)” is reserved.")
+
+        model.newProjectName = String(repeating: "x", count: 101)
+        XCTAssertEqual(model.addValidationMessage, "Names can be at most 100 characters.")
+
+        model.newProjectName = "Beta"
+        XCTAssertTrue(model.canAdd)
+    }
+
+    func test_addProject_failure_keepsTheTypedName() async {
+        let client = StubProjects([])
+        await client.fail(.nonZeroExit(code: 1, stderr: "boom"))
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.newProjectName = "Gamma"
+        await model.addProject()
+
+        XCTAssertEqual(model.newProjectName, "Gamma")
+        XCTAssertEqual(model.errorMessage, "boom")
+        XCTAssertFalse(model.isAdding)
+    }
+
+    func test_refreshFailure_surfacesAnError() async {
+        let client = StubProjects([])
+        await client.failList(.binaryNotFound)
+        let model = ProjectsViewModel(client: client)
+
+        await model.refresh()
+
+        XCTAssertEqual(
+            model.errorMessage,
+            "Couldn’t load projects: pmdr not found. Install the CLI and make sure it is on your login shell PATH."
+        )
+        XCTAssertFalse(model.isLoading)
+    }
+}
+
+// MARK: - Test doubles
+
+private func project(_ name: String, archived: Bool = false) -> ProjectRecord {
+    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00.000Z")
+}
+
+private actor ProjectsGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        waiters.forEach { $0.resume() }
+        waiters.removeAll()
+    }
+}
+
+/// In-memory `ProjectManaging` that applies mutations like the CLI would.
+private actor StubProjects: ProjectManaging {
+    enum Call: Equatable {
+        case list(includeArchived: Bool)
+        case add(String)
+        case rename(String, String)
+        case archive(String)
+        case unarchive(String)
+    }
+
+    private(set) var calls: [Call] = []
+    private var store: [ProjectRecord]
+    private var mutationError: PmdrClientError?
+    private var listError: PmdrClientError?
+    private var gate: ProjectsGate?
+
+    init(_ projects: [ProjectRecord]) { store = projects }
+
+    func fail(_ error: PmdrClientError) { mutationError = error }
+    func failList(_ error: PmdrClientError) { listError = error }
+    func hold(_ gate: ProjectsGate) { self.gate = gate }
+
+    func listProjects(includeArchived: Bool) async throws -> [ProjectRecord] {
+        calls.append(.list(includeArchived: includeArchived))
+        if let listError { throw listError }
+        return includeArchived ? store : store.filter { !$0.archived }
+    }
+
+    func addProject(_ name: String) async throws {
+        calls.append(.add(name))
+        try await mutation()
+        store.append(project(name))
+    }
+
+    func renameProject(_ oldName: String, to newName: String) async throws {
+        calls.append(.rename(oldName, newName))
+        try await mutation()
+        update(oldName) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt) }
+    }
+
+    func archiveProject(_ name: String) async throws {
+        calls.append(.archive(name))
+        try await mutation()
+        update(name) { ProjectRecord(name: $0.name, archived: true, createdAt: $0.createdAt) }
+    }
+
+    func unarchiveProject(_ name: String) async throws {
+        calls.append(.unarchive(name))
+        try await mutation()
+        update(name) { ProjectRecord(name: $0.name, archived: false, createdAt: $0.createdAt) }
+    }
+
+    private func mutation() async throws {
+        if let gate { await gate.wait() }
+        if let mutationError { throw mutationError }
+    }
+
+    private func update(_ name: String, _ transform: (ProjectRecord) -> ProjectRecord) {
+        guard let index = store.firstIndex(where: { $0.name == name }) else { return }
+        store[index] = transform(store[index])
+    }
+}

@@ -51,7 +51,8 @@ final class OptimisticTimerStatusTests: XCTestCase {
             OptimisticTimerStatus.starting(
                 durationMs: 60_000,
                 nowMs: 42_000,
-                project: "Deep Work"
+                project: "Deep Work",
+                todayFocusBlocks: 0
             ),
             .running(.init(
                 remainingMs: 60_000,
@@ -63,6 +64,19 @@ final class OptimisticTimerStatusTests: XCTestCase {
                 project: "Deep Work"
             ))
         )
+    }
+
+    func test_startingTimer_keeps_todays_focus_blocks() {
+        let status = OptimisticTimerStatus.starting(
+            durationMs: 60_000,
+            nowMs: 42_000,
+            project: nil,
+            todayFocusBlocks: 3
+        )
+        guard case .running(let active) = status else {
+            return XCTFail("expected running, got \(status)")
+        }
+        XCTAssertEqual(active.todayFocusBlocks, 3)
     }
 
     func test_stoppingActiveTimerImmediatelyBecomesIdleWithoutClearingTodaysProgress() {

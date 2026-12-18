@@ -7,7 +7,8 @@ import AppKit
 /// menu there is nothing for ⌘V/⌘C/⌘X/⌘A/⌘Z to match, so text fields — the
 /// capture panel, Settings, Manage projects — beep instead of pasting. The
 /// items target the first responder (nil target), which is the field editor
-/// whenever a text field has focus.
+/// whenever a text field has focus. A Window menu adds ⌘W for the standard
+/// windows.
 enum MainMenu {
     static func build() -> NSMenu {
         let main = NSMenu()
@@ -27,6 +28,18 @@ enum MainMenu {
         )
         editItem.submenu = edit
         main.addItem(editItem)
+
+        // ⌘W closes Settings, Insights and Manage projects. Same idea as Edit:
+        // nil target, so it reaches whichever window is key.
+        let windowItem = NSMenuItem()
+        let window = NSMenu(title: "Window")
+        window.addItem(
+            withTitle: "Close",
+            action: #selector(NSWindow.performClose(_:)),
+            keyEquivalent: "w"
+        )
+        windowItem.submenu = window
+        main.addItem(windowItem)
 
         return main
     }
