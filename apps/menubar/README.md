@@ -45,7 +45,7 @@ The app is configured with `LSUIElement = true`, so it appears only in the menub
 | ⌘, | menubar popover | Open Settings |
 | ⌘Q | menubar popover | Quit |
 
-The three global bindings can be changed in **Settings**. Their defaults and persistence live in `HotkeyManager.swift`; the panel-local ⌘/ is the disclosure control's key equivalent in `CapturePanelController`.
+The three global bindings can be changed in **Settings**. Their defaults and persistence live in `HotkeyManager.swift`; the panel-local ⌘/ is the disclosure button's `keyboardShortcut` in `CapturePanel/CaptureView.swift`.
 
 ## Layout
 
@@ -64,6 +64,7 @@ apps/menubar/
 │   ├── Design/                  # shared SwiftUI tokens — use these, don't hard-code
 │   │   ├── Tokens.swift         # colors (incl. phase), spacing, radii, type styles
 │   │   ├── Motion.swift         # animation presets + transitions (see migration brief)
+│   │   ├── CapturePanelTokens.swift # capture panel type styles + history motion
 │   │   └── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
 │   ├── AppModelFloatingTimerActions.swift # routes floating timer buttons to AppModel
 │   ├── BrandIcon.swift          # tomato template image + monospaced menu-bar title
@@ -74,8 +75,9 @@ apps/menubar/
 │   ├── InsightsWindowController.swift  # Insights window (AppKit)
 │   ├── InsightsVisualizations.swift    # Insights charts (AppKit)
 │   ├── ManageProjectsWindowController.swift # Manage projects window (AppKit)
-│   ├── CapturePanelController.swift    # quick-note capture overlay
-│   ├── NoteHistoryListView.swift # scrollable "Today · N" note history views
+│   ├── CapturePanel/
+│   │   ├── CapturePanelController.swift # thin NSPanel shell: keyability, spaces, position, resize
+│   │   └── CaptureView.swift    # SwiftUI capture content + "Today · N" history disclosure
 │   ├── FloatingTimerPanelController.swift # floating timer overlay
 │   └── PmdrMenubarCore/         # framework consumed by the app + tests
 │       ├── AppModel.swift       # @Observable single source of truth: status, projects, config, intents
@@ -84,6 +86,7 @@ apps/menubar/
 │       ├── LoginItemToggle.swift # cached launch-at-login state, toggled via `pmdr app login`
 │       ├── LoginShellEnvironment.swift # resolves user login-shell PATH for CLI subprocesses
 │       ├── MenuBarIconStyle.swift # Status → icon weight / dimming / VoiceOver label
+│       ├── CapturePanelState.swift # capture draft, today's notes, history disclosure + sizing
 │       ├── NoteHistory.swift     # newest-first ordering + localized capture times
 │       ├── OptimisticTimerStatus.swift # expected Status after start/pause/resume/stop
 │       ├── OverlaySurface.swift # shared dark surface for both floating overlays
