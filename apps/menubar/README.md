@@ -6,7 +6,7 @@ Lives outside the Turbo pipeline — separate Xcode toolchain.
 
 ## Requirements
 
-- macOS 13+
+- macOS 14+
 - Xcode 15+
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) — `brew install xcodegen`
 

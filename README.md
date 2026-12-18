@@ -35,7 +35,7 @@ npm install -g @arielbk/pmdr
 ## Requirements
 
 - Node 18+ (install only); development also needs pnpm 9
-- (Menubar only) macOS 13+, Xcode 15+, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) — `brew install xcodegen`
+- (Menubar only) macOS 14+, Xcode 15+, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) — `brew install xcodegen`
 
 ## Developing
 
