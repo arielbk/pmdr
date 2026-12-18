@@ -773,7 +773,11 @@ final class FloatingTimerPanelController: NSObject, NSMenuDelegate {
 
     private func screen(containing frame: NSRect) -> NSScreen? {
         let center = NSPoint(x: frame.midX, y: frame.midY)
-        return NSScreen.screens.first { $0.frame.contains(center) }
+        // Check the injected screen first so position bookkeeping stays keyed to
+        // the display the controller was told about, not whichever real screen
+        // happens to overlap the same coordinates.
+        let candidates = [screenProvider()].compactMap { $0 } + NSScreen.screens
+        return candidates.first { $0.frame.contains(center) }
     }
 }
 
