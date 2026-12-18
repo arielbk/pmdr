@@ -68,7 +68,7 @@ enum PmdrFont {
     /// The big countdown in the popover ring.
     static let timerHero = Font.system(size: 44, weight: .light, design: .rounded).monospacedDigit()
     /// The floating timer's countdown.
-    static let timerOverlay = Font.system(size: 28, weight: .medium, design: .rounded).monospacedDigit()
+    static let timerOverlay = Font.system(size: 36, weight: .semibold).monospacedDigit()
     /// Small inline countdowns and counters (e.g. "3 / 8 today").
     static let counter = Font.caption.monospacedDigit()
     /// Uppercase-ish phase badges.

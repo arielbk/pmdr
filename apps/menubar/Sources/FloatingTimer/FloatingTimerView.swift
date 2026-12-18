@@ -43,7 +43,9 @@ struct FloatingTimerView: View {
             bottomSlot
                 .frame(width: slotWidth, height: 24)
         }
-        .padding(Spacing.md)
+        // Horizontal inset only: the stack centres vertically in the surface,
+        // as the AppKit overlay did, so the 36 pt countdown has room to breathe.
+        .padding(.horizontal, Spacing.md)
         .frame(width: Self.visualSize.width, height: Self.visualSize.height)
         .background(WindowDragArea())
         .overlay(alignment: .topLeading) {
@@ -211,10 +213,10 @@ struct FloatingTimerView: View {
     }
 
     private var dots: some View {
-        HStack(spacing: 3) {
+        HStack(spacing: FocusDot.spacing) {
             ForEach(state.dots) { dot in
                 FocusDot(isFilled: dot.isFilled, isMuted: state.isMuted)
-                    .padding(.leading, dot.startsGroup ? Spacing.sm - 3 : 0)
+                    .padding(.leading, dot.startsGroup ? FocusDot.groupGap - FocusDot.spacing : 0)
             }
         }
         // A dot filling is a small celebratory moment: bouncy, unless Reduce
@@ -252,7 +254,11 @@ struct FloatingTimerView: View {
                 .font(.system(size: 13))
                 .foregroundStyle(.tertiary)
         }
-        .menuStyle(.borderlessButton)
+        // `.borderlessButton` tints the label itself and ignores
+        // `foregroundStyle`; a plain button-style menu keeps it grey like the
+        // close button.
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Settings, insights and projects")
@@ -265,13 +271,18 @@ private struct FocusDot: View {
     let isFilled: Bool
     let isMuted: Bool
 
+    /// Matches the AppKit overlay's 11 pt ●/○ glyphs and their spacing.
+    static let diameter: CGFloat = 9
+    static let spacing: CGFloat = 5
+    static let groupGap: CGFloat = 11
+
     var body: some View {
         Circle()
             .fill(isFilled ? PmdrColor.break.opacity(isMuted ? 0.4 : 1) : .clear)
             .overlay {
-                Circle().strokeBorder(isFilled ? .clear : PmdrColor.emptyDot, lineWidth: 1)
+                Circle().strokeBorder(isFilled ? .clear : PmdrColor.emptyDot, lineWidth: 1.2)
             }
-            .frame(width: 7, height: 7)
+            .frame(width: Self.diameter, height: Self.diameter)
             .scaleEffect(isFilled ? 1 : 0.86)
     }
 }
