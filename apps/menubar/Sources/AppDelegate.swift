@@ -88,12 +88,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
             floatingTimer.update(status: model.status, lastProject: model.lastUsedProject, at: model.now)
         })
 
-        capturePanelController = CapturePanelController(
+        capturePanelController = CapturePanelController(state: CapturePanelState(
             onSubmit: { text in model.writeNote(text) },
             // nil means "count unavailable" — a failed CLI read must not be shown
             // as zero notes.
             notesProvider: { try? await client.todayNotes() }
-        )
+        ))
     }
 
     /// A missing `pmdr` binary makes the app useless, so it gets a one-time
