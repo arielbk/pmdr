@@ -76,12 +76,7 @@ enum PmdrFont {
     /// Secondary line under a headline (project name).
     static let subtitle = Font.callout
 
-    /// The menu-bar title: system menu-bar font with monospaced digits. AppKit,
-    /// because the status item title is an `NSAttributedString`.
-    static var menuBarTitle: NSFont {
-        NSFont.monospacedDigitSystemFont(
-            ofSize: NSFont.menuBarFont(ofSize: 0).pointSize,
-            weight: .regular
-        )
-    }
+    // The menu-bar title's font (menu-bar size, monospaced digits) lives in
+    // `BrandIcon.menuBarTitle` — AppKit, since the status item title is an
+    // `NSAttributedString`.
 }

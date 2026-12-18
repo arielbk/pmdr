@@ -2,14 +2,6 @@ import AppKit
 import Foundation
 import PmdrMenubarCore
 
-enum InsightsMenuItem {
-    static func make(target: AnyObject?, action: Selector?) -> NSMenuItem {
-        let item = NSMenuItem(title: "Insights…", action: action, keyEquivalent: "")
-        item.target = target
-        return item
-    }
-}
-
 @MainActor
 final class InsightsWindowController: NSWindowController {
     typealias LogLoader = @Sendable (InsightsDateRange) async throws -> LogResult

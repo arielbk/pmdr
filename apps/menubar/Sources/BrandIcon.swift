@@ -38,11 +38,20 @@ enum BrandIcon {
     /// level with the tomato's body rather than with its calyx.
     private static let titleBaselineOffset: CGFloat = -1
 
+    /// Menu-bar font with monospaced digits, so the ticking `M:SS` never
+    /// changes width and nudges neighbouring status items.
+    static var menuBarTitleFont: NSFont {
+        NSFont.monospacedDigitSystemFont(
+            ofSize: NSFont.menuBarFont(ofSize: 0).pointSize,
+            weight: .regular
+        )
+    }
+
     static func menuBarTitle(_ text: String) -> NSAttributedString {
         NSAttributedString(
             string: text,
             attributes: [
-                .font: NSFont.menuBarFont(ofSize: 0),
+                .font: menuBarTitleFont,
                 .foregroundColor: NSColor.labelColor,
                 .baselineOffset: titleBaselineOffset,
             ]
