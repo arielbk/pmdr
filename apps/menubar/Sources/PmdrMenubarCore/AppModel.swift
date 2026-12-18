@@ -401,6 +401,15 @@ public final class AppModel {
         refreshLastUsedProject()
     }
 
+    /// Accepts a config another surface already wrote through the CLI
+    /// (Settings live-apply). Discards any refresh still in flight so it
+    /// can't put the old config back.
+    public func applyConfig(_ config: PmdrConfig) {
+        stateGeneration &+= 1
+        self.config = config
+        notifier = notifier?.withConfig(config)
+    }
+
     @discardableResult
     public func writeNote(_ text: String) -> Task<Void, Never> {
         let commands = self.commands

@@ -1,4 +1,5 @@
 import Carbon
+import PmdrMenubarCore
 import XCTest
 
 final class HotkeyManagerTests: XCTestCase {
