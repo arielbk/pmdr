@@ -52,6 +52,7 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
         super.init()
         state.onDismiss = { [weak self] in self?.hide() }
         state.onWillExpandHistory = { [weak self] in self?.growForHistory() }
+        state.onHistoryHeightChange = { [weak self] in self?.growForHistory() }
         state.onDidCollapseHistory = { [weak self] in self?.setVisualHeight(CapturePanelLayout.rowHeight) }
     }
 

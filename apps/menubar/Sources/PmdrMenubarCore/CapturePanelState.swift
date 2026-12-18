@@ -45,7 +45,14 @@ public final class CapturePanelState {
     public private(set) var presentationID = UUID()
 
     /// Natural height of all history rows at the panel width, measured by the view.
-    public var historyContentHeight: CGFloat = 0
+    /// When it changes with the history open (notes loading after ⌘/), the
+    /// window is re-fitted so the last rows aren't clipped.
+    public var historyContentHeight: CGFloat = 0 {
+        didSet {
+            guard isHistoryExpanded, historyContentHeight != oldValue else { return }
+            onHistoryHeightChange()
+        }
+    }
     /// Tallest the history may be on the current display.
     public private(set) var historyHeightLimit: CGFloat = CapturePanelLayout.historyMaxHeight
 
@@ -57,6 +64,9 @@ public final class CapturePanelState {
     /// Called once the history has finished animating out, so the window can
     /// shrink back without clipping the collapse.
     @ObservationIgnored public var onDidCollapseHistory: () -> Void = {}
+    /// Called when the open history's natural height changes, so the window
+    /// can resize to `expandedSurfaceHeight`.
+    @ObservationIgnored public var onHistoryHeightChange: () -> Void = {}
 
     @ObservationIgnored private let onSubmit: (String) -> Void
     @ObservationIgnored private let notesProvider: () async -> [NoteRecord]?

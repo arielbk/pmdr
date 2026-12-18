@@ -228,6 +228,21 @@ final class CapturePanelStateTests: XCTestCase {
         XCTAssertEqual(state.text, "half-typed")
     }
 
+    func testOpenHistoryGrowingRefitsTheWindow() async {
+        var refits = 0
+        let state = makeState(notes: [note("a", minute: 0)])
+        state.onHistoryHeightChange = { refits += 1 }
+        await state.prepareForShow().value
+        state.historyContentHeight = 30
+        XCTAssertEqual(refits, 0, "a collapsed history doesn't resize the window")
+
+        state.toggleHistory()
+        state.historyContentHeight = 60
+        state.historyContentHeight = 60
+
+        XCTAssertEqual(refits, 1, "only an actual change while open re-fits")
+    }
+
     // MARK: - History height
 
     func testHistoryHugsShortContent() {
