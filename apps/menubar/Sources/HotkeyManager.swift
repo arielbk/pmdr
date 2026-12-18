@@ -1,135 +1,10 @@
 import AppKit
 import Carbon
 import Foundation
+import PmdrMenubarCore
 
 enum HotkeyManagerError: Error {
     case registrationFailed(OSStatus)
-}
-
-struct HotkeyShortcut: Codable, Equatable, Hashable {
-    let keyCode: UInt32
-    let modifiers: UInt32
-    let keyLabel: String
-
-    var displayString: String {
-        var value = ""
-        if modifiers & UInt32(controlKey) != 0 { value += "⌃" }
-        if modifiers & UInt32(optionKey) != 0 { value += "⌥" }
-        if modifiers & UInt32(shiftKey) != 0 { value += "⇧" }
-        if modifiers & UInt32(cmdKey) != 0 { value += "⌘" }
-        return value + keyLabel
-    }
-
-    static func from(event: NSEvent) -> HotkeyShortcut? {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        var modifiers: UInt32 = 0
-        if flags.contains(.control) { modifiers |= UInt32(controlKey) }
-        if flags.contains(.option) { modifiers |= UInt32(optionKey) }
-        if flags.contains(.shift) { modifiers |= UInt32(shiftKey) }
-        if flags.contains(.command) { modifiers |= UInt32(cmdKey) }
-        guard modifiers != 0, let keyLabel = keyLabel(for: event) else { return nil }
-        return HotkeyShortcut(
-            keyCode: UInt32(event.keyCode),
-            modifiers: modifiers,
-            keyLabel: keyLabel
-        )
-    }
-
-    static func modifierDisplayString(for flags: NSEvent.ModifierFlags) -> String {
-        let flags = flags.intersection(.deviceIndependentFlagsMask)
-        var value = ""
-        if flags.contains(.control) { value += "⌃" }
-        if flags.contains(.option) { value += "⌥" }
-        if flags.contains(.shift) { value += "⇧" }
-        if flags.contains(.command) { value += "⌘" }
-        return value
-    }
-
-    private static func keyLabel(for event: NSEvent) -> String? {
-        switch Int(event.keyCode) {
-        case kVK_Return: return "↩"
-        case kVK_ANSI_KeypadEnter: return "⌤"
-        case kVK_Tab: return "⇥"
-        case kVK_Space: return "Space"
-        case kVK_Delete: return "⌫"
-        case kVK_ForwardDelete: return "⌦"
-        case kVK_LeftArrow: return "←"
-        case kVK_RightArrow: return "→"
-        case kVK_UpArrow: return "↑"
-        case kVK_DownArrow: return "↓"
-        case kVK_Home: return "Home"
-        case kVK_End: return "End"
-        case kVK_PageUp: return "Page Up"
-        case kVK_PageDown: return "Page Down"
-        case kVK_F1: return "F1"
-        case kVK_F2: return "F2"
-        case kVK_F3: return "F3"
-        case kVK_F4: return "F4"
-        case kVK_F5: return "F5"
-        case kVK_F6: return "F6"
-        case kVK_F7: return "F7"
-        case kVK_F8: return "F8"
-        case kVK_F9: return "F9"
-        case kVK_F10: return "F10"
-        case kVK_F11: return "F11"
-        case kVK_F12: return "F12"
-        default:
-            let value = event.charactersIgnoringModifiers?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .uppercased()
-            return value?.isEmpty == false ? value : nil
-        }
-    }
-}
-
-struct HotkeySettings: Codable, Equatable {
-    var timer: HotkeyShortcut
-    var floatingTimer: HotkeyShortcut
-    var captureNote: HotkeyShortcut
-
-    static let defaults = HotkeySettings(
-        timer: HotkeyShortcut(
-            keyCode: UInt32(kVK_Return),
-            modifiers: UInt32(optionKey | cmdKey),
-            keyLabel: "↩"
-        ),
-        floatingTimer: HotkeyShortcut(
-            keyCode: UInt32(kVK_ANSI_P),
-            modifiers: UInt32(controlKey | optionKey | cmdKey),
-            keyLabel: "P"
-        ),
-        captureNote: HotkeyShortcut(
-            keyCode: UInt32(kVK_ANSI_N),
-            modifiers: UInt32(controlKey | optionKey | cmdKey),
-            keyLabel: "N"
-        )
-    )
-
-    var all: [HotkeyShortcut] { [timer, floatingTimer, captureNote] }
-}
-
-final class HotkeySettingsStore {
-    private static let key = "globalHotkeySettings"
-    private let defaults: UserDefaults
-
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
-
-    func load() -> HotkeySettings {
-        guard
-            let data = defaults.data(forKey: Self.key),
-            let settings = try? JSONDecoder().decode(HotkeySettings.self, from: data)
-        else {
-            return .defaults
-        }
-        return settings
-    }
-
-    func save(_ settings: HotkeySettings) {
-        guard let data = try? JSONEncoder().encode(settings) else { return }
-        defaults.set(data, forKey: Self.key)
-    }
 }
 
 final class ShortcutRecorderButton: NSButton {
@@ -137,6 +12,11 @@ final class ShortcutRecorderButton: NSButton {
         didSet { updateTitle() }
     }
     var onRecordingChanged: ((Bool) -> Void)?
+    /// Fired only for a shortcut the user recorded, never for
+    /// `setShortcut(_:)`, so a SwiftUI wrapper can push values in without
+    /// echoing them back. Runs before recording ends, so the owner can veto
+    /// the value with `setShortcut(_:)` before the title is redrawn.
+    var onShortcutRecorded: ((HotkeyShortcut) -> Void)?
     private var isRecording = false
     private var eventMonitor: Any?
 
@@ -224,6 +104,7 @@ final class ShortcutRecorderButton: NSButton {
             return
         }
         shortcut = recorded
+        onShortcutRecorded?(recorded)
         finishRecording()
     }
 
