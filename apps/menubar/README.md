@@ -64,8 +64,10 @@ apps/menubar/
 │   ├── Design/                  # shared SwiftUI tokens — use these, don't hard-code
 │   │   ├── Tokens.swift         # colors (incl. phase), spacing, radii, type styles
 │   │   ├── Motion.swift         # animation presets + transitions (see migration brief)
-│   │   └── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
-│   ├── AppModelFloatingTimerActions.swift # routes floating timer buttons to AppModel
+│   │   ├── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
+│   │   └── FloatingTimerTokens.swift # tokens only the floating timer uses
+│   ├── FloatingTimer/
+│   │   └── FloatingTimerView.swift # SwiftUI floating timer: countdown, dots, hover controls
 │   ├── BrandIcon.swift          # tomato template image + monospaced menu-bar title
 │   ├── HotkeyManager.swift      # configurable global shortcut registration + persistence
 │   ├── LoginItemSetting.swift   # shared "Launch at login" settings label
@@ -76,9 +78,10 @@ apps/menubar/
 │   ├── ManageProjectsWindowController.swift # Manage projects window (AppKit)
 │   ├── CapturePanelController.swift    # quick-note capture overlay
 │   ├── NoteHistoryListView.swift # scrollable "Today · N" note history views
-│   ├── FloatingTimerPanelController.swift # floating timer overlay
+│   ├── FloatingTimerPanelController.swift # thin NSPanel shell: position, hover, keyability
 │   └── PmdrMenubarCore/         # framework consumed by the app + tests
 │       ├── AppModel.swift       # @Observable single source of truth: status, projects, config, intents
+│       ├── FloatingTimerState.swift # floating timer presentation + hover / new-project state
 │       ├── ObservationLoop.swift # re-runs AppKit render code when observed AppModel state changes
 │       ├── CountdownTickScheduler.swift # per-second tick aligned to the countdown
 │       ├── LoginItemToggle.swift # cached launch-at-login state, toggled via `pmdr app login`

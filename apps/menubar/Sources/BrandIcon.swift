@@ -14,8 +14,8 @@ enum BrandIcon {
     /// timer digits' optical centre once AppKit centres the box on the button.
     static let menuBarSize = NSSize(width: 19, height: 21.375)
 
-    /// Opacity for a paused timer. Matches how `FloatingTimerViewModel` mutes the
-    /// panel while paused, so both surfaces read as suspended the same way.
+    /// Opacity for a paused timer. Matches how the floating timer mutes its
+    /// countdown while paused, so both surfaces read as suspended the same way.
     static let dimmedAlpha: CGFloat = 0.55
 
     static func templateImage(

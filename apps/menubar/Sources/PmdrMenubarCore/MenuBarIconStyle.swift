@@ -11,7 +11,7 @@ import Foundation
 /// template rendering that makes the mark adapt to light/dark, wallpaper
 /// tinting, translucency and increased contrast, and phase would then be
 /// encoded in the one channel colour-blind users cannot read. `muted` for
-/// paused mirrors `FloatingTimerViewModel.PhaseColor`.
+/// paused mirrors `PhaseTint.muted`.
 public struct MenuBarIconStyle: Equatable, Hashable, Sendable {
     /// Silhouette weight — the only difference that still reads at menu-bar size.
     public enum Weight: Equatable, Hashable, Sendable {
