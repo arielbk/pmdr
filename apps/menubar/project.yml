@@ -62,8 +62,8 @@ targets:
       - path: Tests/PmdrMenubarCoreTests
       - path: Sources/HotkeyManager.swift
       - path: Sources/FloatingTimerPanelController.swift
-      - path: Sources/CapturePanelController.swift
-      - path: Sources/NoteHistoryListView.swift
+      - path: Sources/CapturePanel
+      - path: Sources/Design
       - path: Sources/BrandIcon.swift
       - path: Sources/MainMenu.swift
     dependencies:
