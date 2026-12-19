@@ -12,6 +12,10 @@ import Observation
 /// - `load()` is what the window calls on every open. Nothing else loads on
 ///   appearance, so the first open fetches once.
 /// - Every load bumps a generation; a slower, older response is discarded.
+///
+/// Insights v2 (weekly) state lives under "Weekly" below and loads through
+/// `loadWeekly()`, independently of the v1 daily report (`load()`, `preset`,
+/// `report`), which stays until the v1 view is gone.
 @MainActor
 @Observable
 public final class InsightsViewModel {
@@ -64,6 +68,24 @@ public final class InsightsViewModel {
     public private(set) var lastRequestedRange: InsightsDateRange?
     /// The most recent scheduled load, if any.
     public private(set) var loadTask: Task<Void, Never>?
+
+    // MARK: Weekly (Insights v2) state
+
+    /// Changing it refetches only when the fetch window grows (6 months);
+    /// 4 ↔ 12 weeks re-slices the already-fetched 12 weeks.
+    public var weekRange: InsightsWeekRange = .twelveWeeks {
+        didSet { weekRangeChanged() }
+    }
+    /// Hours / Share toggle. Never refetches.
+    public var valueMode: InsightsValueMode = .hours
+    public private(set) var weekly: WeeklyInsights?
+    public private(set) var weeklyPhase: Phase = .idle
+    public private(set) var weeklyRequestedRange: InsightsDateRange?
+    /// The most recent weekly load, if any.
+    public private(set) var weeklyLoadTask: Task<Void, Never>?
+
+    @ObservationIgnored private var weeklyLog: (range: InsightsDateRange, log: LogResult)?
+    @ObservationIgnored private var weeklyGeneration: UInt64 = 0
 
     @ObservationIgnored private let loadLog: LogLoader
     @ObservationIgnored private let now: () -> Date
@@ -281,7 +303,110 @@ public final class InsightsViewModel {
         report = InsightsReport(log: lastLog, selectedProject: selectedProject)
     }
 
+    // MARK: - Weekly (Insights v2)
+
+    /// "Focus by week" segments for the current `valueMode`, in stacking order.
+    public var weeklySegments: [InsightsWeekSegment] {
+        weekly?.segments(valueMode) ?? []
+    }
+
+    /// Replaces the weekly chart when set; nil once there's data to draw.
+    public var weeklyStatusMessage: String? {
+        switch weeklyPhase {
+        case .idle, .loading:
+            return weekly == nil ? "Loading…" : nil
+        case .failed:
+            return "Couldn’t load insights."
+        case .loaded:
+            return (weekly?.isEmpty ?? true) ? "No focus sessions in this range" : nil
+        }
+    }
+
+    public var isRefreshingWeekly: Bool { weeklyPhase == .loading && weekly != nil }
+
+    /// The displayed week containing `date` (chart hover → tooltip with each
+    /// project's `share`).
+    public func weekDetail(at date: Date) -> InsightsWeek? {
+        weekly?.weeks.first { week in
+            guard let end = Self.weekCalendar(calendar).date(byAdding: .weekOfYear, value: 1, to: week.start) else {
+                return false
+            }
+            return week.start <= date && date < end
+        }
+    }
+
+    /// Fetch the weekly range. The v2 window calls this on every open.
+    @discardableResult
+    public func loadWeekly() -> Task<Void, Never> {
+        weeklyGeneration &+= 1
+        let generation = weeklyGeneration
+        let range = WeeklyInsights.fetchRange(for: weekRange, now: now(), calendar: calendar)
+        weeklyRequestedRange = range
+        weeklyPhase = .loading
+        let task = Task { await self.fetchWeekly(range, generation: generation) }
+        weeklyLoadTask = task
+        return task
+    }
+
+    public func reloadWeekly() async {
+        await loadWeekly().value
+    }
+
+    private func fetchWeekly(_ range: InsightsDateRange, generation: UInt64) async {
+        do {
+            let log = try await loadLog(range)
+            guard generation == weeklyGeneration else { return }
+            weeklyLog = (range, log)
+            rebuildWeekly()
+            weeklyPhase = .loaded
+        } catch is CancellationError {
+            guard generation == weeklyGeneration else { return }
+            weeklyPhase = weekly == nil ? .idle : .loaded
+        } catch {
+            guard generation == weeklyGeneration else { return }
+            weeklyLog = nil
+            weekly = nil
+            weeklyPhase = .failed
+        }
+    }
+
+    private func weekRangeChanged() {
+        // Nothing requested yet: the window's first `loadWeekly()` covers it.
+        guard let weeklyRequestedRange else { return }
+        let needed = WeeklyInsights.fetchRange(for: weekRange, now: now(), calendar: calendar)
+        if needed == weeklyRequestedRange {
+            // Same window: re-slice what's cached (or let the in-flight load
+            // build with the new range when it lands).
+            if weeklyLog?.range == needed { rebuildWeekly() }
+        } else {
+            loadWeekly()
+        }
+    }
+
+    private func rebuildWeekly() {
+        guard let weeklyLog else { return }
+        weekly = WeeklyInsights(log: weeklyLog.log, range: weekRange, now: now(), calendar: calendar)
+    }
+
+    private static func weekCalendar(_ calendar: Calendar) -> Calendar {
+        WeeklyInsights.mondayCalendar(calendar)
+    }
+
     // MARK: - Formatting
+
+    /// "0h", "12h", "4.5h".
+    public static func hours(_ value: Double) -> String {
+        let rounded = (value * 10).rounded() / 10
+        if rounded == rounded.rounded() { return "\(Int(rounded))h" }
+        return String(format: "%.1fh", rounded)
+    }
+
+    /// Week-over-week change: "+1.5h", "−2h", "±0h".
+    public static func hoursChange(_ delta: Double) -> String {
+        let rounded = (delta * 10).rounded() / 10
+        if rounded == 0 { return "±0h" }
+        return (rounded > 0 ? "+" : "−") + hours(abs(rounded))
+    }
 
     public static func duration(_ milliseconds: Int) -> String {
         let minutes = milliseconds / 60_000
