@@ -91,7 +91,7 @@ public final class FloatingTimerState {
     /// "None" while active), or the one Start would use while idle.
     public var selectedProject: String? { model.isIdle ? model.lastUsedProject : model.currentProject }
 
-    public var commitTitle: String { model.isIdle ? "Start" : "Switch" }
+    public var commitTitle: String { model.isIdle ? "Add" : "Switch" }
     public var canCommitNewProject: Bool {
         !newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
@@ -107,14 +107,10 @@ public final class FloatingTimerState {
         model.stop()
     }
 
-    /// Same as the popover: idle starts a block on `project`; active switches
-    /// the running block to it (nil = unassigned).
+    /// Same as the popover: idle selects `project` for the next start; active
+    /// switches the running block to it (nil = unassigned).
     public func choose(_ project: String?) {
-        if model.isIdle {
-            model.start(project: project)
-        } else {
-            model.setProject(project)
-        }
+        model.setProject(project)
     }
 
     public func beginAddingProject() {
@@ -122,7 +118,7 @@ public final class FloatingTimerState {
         isAddingProject = true
     }
 
-    /// `AppModel.addProject` semantics: starts when idle, switches when active.
+    /// `AppModel.addProject` semantics: selects when idle, switches when active.
     /// A blank name keeps the field open.
     public func commitNewProject() {
         guard model.addProject(newProjectName) != nil else { return }

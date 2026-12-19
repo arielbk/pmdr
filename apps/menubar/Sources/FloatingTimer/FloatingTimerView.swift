@@ -127,7 +127,7 @@ struct FloatingTimerView: View {
                 }
             }
             Divider()
-            Toggle("None", isOn: Binding(get: { !state.model.isIdle && state.selectedProject == nil },
+            Toggle("None", isOn: Binding(get: { state.selectedProject == nil },
                                          set: { _ in state.choose(nil) }))
             Button("New project…") { state.beginAddingProject() }
         } label: {

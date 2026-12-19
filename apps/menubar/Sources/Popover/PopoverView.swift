@@ -248,17 +248,13 @@ struct PopoverView: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .accessibilityLabel(model.isIdle ? "Start with project" : "Switch project")
+        .accessibilityLabel(model.isIdle ? "Choose project" : "Switch project")
         .accessibilityValue(model.displayProject ?? "No project")
-        .help(model.isIdle ? "Start with project" : "Switch project")
+        .help(model.isIdle ? "Choose project" : "Switch project")
     }
 
     private func choose(_ project: String?) {
-        if model.isIdle {
-            model.start(project: project)
-        } else {
-            model.setProject(project)
-        }
+        model.setProject(project)
     }
 
     private var newProjectField: some View {
@@ -268,7 +264,7 @@ struct PopoverView: View {
                 .focused($isNewProjectFocused)
                 .onSubmit(commitNewProject)
                 .onExitCommand(perform: cancelNewProject)
-            Button(model.isIdle ? "Start" : "Switch", action: commitNewProject)
+            Button(model.isIdle ? "Add" : "Switch", action: commitNewProject)
                 .disabled(newProjectName.trimmingCharacters(in: .whitespaces).isEmpty)
         }
     }

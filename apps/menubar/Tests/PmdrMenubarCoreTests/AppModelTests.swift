@@ -557,11 +557,24 @@ final class AppModelTests: XCTestCase {
 
     // MARK: Projects
 
-    func test_add_project_starts_it_when_idle() async {
+    func test_add_project_selects_it_without_starting_when_idle() async {
         let model = makeModel()
-        await model.addProject("  New thing ")?.value
+        let task = model.addProject("  New thing ")
+        XCTAssertEqual(model.displayProject, "New thing")
+        await task?.value
         let calls = await commands.calls
-        XCTAssertTrue(calls.contains(.start(project: "New thing", forceUnassigned: false)))
+        XCTAssertEqual(calls.first, .setProject("New thing"))
+        XCTAssertFalse(calls.contains { if case .start = $0 { return true } else { return false } })
+    }
+
+    func test_set_project_when_idle_selects_the_next_start_without_starting() async {
+        let model = makeModel()
+        model.setProject("pmdr")
+        XCTAssertEqual(model.displayProject, "pmdr")
+        XCTAssertTrue(model.isIdle)
+        await model.pendingMutations?.value
+        let calls = await commands.calls
+        XCTAssertFalse(calls.contains { if case .start = $0 { return true } else { return false } })
     }
 
     func test_add_project_switches_to_it_when_active() async {

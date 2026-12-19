@@ -418,18 +418,21 @@ public final class AppModel {
         return true
     }
 
+    /// Switches the active block to `project`, or, when idle, only selects
+    /// it for the next start. Picking a project never starts the timer.
     @discardableResult
     public func setProject(_ project: String?) -> Task<Void, Never> {
-        perform { try await $0.setProject(project) }
+        if isIdle { lastUsedProject = project }
+        return perform { try await $0.setProject(project) }
     }
 
-    /// Creates-and-uses a project: starts it when idle, switches to it when a
-    /// block is active. Returns nil for a blank name.
+    /// Creates-and-uses a project with `setProject` semantics: selects it when
+    /// idle, switches to it when a block is active. Returns nil for a blank name.
     @discardableResult
     public func addProject(_ name: String) -> Task<Void, Never>? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        return isIdle ? start(project: trimmed) : setProject(trimmed)
+        return setProject(trimmed)
     }
 
     /// Accepts a project list another surface already fetched (Manage projects).
