@@ -68,6 +68,9 @@ targets:
       - path: Sources/FloatingTimerPanelController.swift
       - path: Sources/CapturePanel
       - path: Sources/Design
+      - path: Sources/Insights
+      - path: Sources/ManageProjects
+      - path: Sources/WindowPresentation.swift
       - path: Sources/BrandIcon.swift
       - path: Sources/MainMenu.swift
     dependencies:
