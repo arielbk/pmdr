@@ -1,7 +1,7 @@
 import { defineCommand } from "citty";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createProjectsModule } from "../projects.js";
+import { createProjectsModule, parseProjectColor, PROJECT_COLORS } from "../projects.js";
 import type { ProjectRecord } from "../projects.js";
 import { createStateModule } from "../state.js";
 
@@ -26,12 +26,42 @@ export function validateAddName(name: string): string {
 export function addProjectLogic(
   store: ReturnType<typeof createProjectsModule>,
   name: string,
+  color?: string,
 ): ProjectRecord {
+  const parsedColor = color === undefined ? undefined : parseProjectColor(color);
   const existing = store.findProject(name);
   if (existing) {
     throw new Error(`Project "${existing.name}" already exists`);
   }
-  return store.upsertProject(name);
+  const record = store.upsertProject(name);
+  return parsedColor === undefined ? record : store.setProjectColor(record.name, parsedColor);
+}
+
+/** A project as every `--json` payload emits it: `color` is always present, `null` when unset. */
+export interface ProjectJson {
+  name: string;
+  archived: boolean;
+  createdAt: string;
+  color: string | null;
+}
+
+export function projectJson(record: ProjectRecord): ProjectJson {
+  return {
+    name: record.name,
+    archived: record.archived,
+    createdAt: record.createdAt,
+    color: record.color ?? null,
+  };
+}
+
+/** `color === null` clears the project's colour. */
+export function setProjectColorLogic(
+  store: ReturnType<typeof createProjectsModule>,
+  name: string,
+  color: string | null,
+): ProjectRecord {
+  const parsed = color === null ? null : parseProjectColor(color);
+  return store.setProjectColor(name, parsed);
 }
 
 export function formatProjectList(
@@ -145,6 +175,10 @@ const addCmd = defineCommand({
   meta: { description: "Add a new project" },
   args: {
     name: { type: "positional", required: true, description: "Project name" },
+    color: {
+      type: "string",
+      description: `Colour id: ${PROJECT_COLORS.join(", ")}`,
+    },
   },
   run({ args }) {
     let name: string;
@@ -158,7 +192,7 @@ const addCmd = defineCommand({
     const store = createProjectsModule(STATE_DIR);
     let record: ProjectRecord;
     try {
-      record = addProjectLogic(store, name);
+      record = addProjectLogic(store, name, args.color as string | undefined);
     } catch (e) {
       console.error((e as Error).message);
       process.exit(1);
@@ -185,7 +219,7 @@ const listCmd = defineCommand({
     const records = store.listProjects({ includeArchived });
 
     if (args.json) {
-      console.log(JSON.stringify({ projects: records }));
+      console.log(JSON.stringify({ projects: records.map(projectJson) }));
     } else {
       console.log(formatProjectList(records, includeArchived));
     }
@@ -209,6 +243,49 @@ const renameCmd = defineCommand({
       process.exit(1);
     }
     console.log(`Renamed project to "${record.name}"`);
+  },
+});
+
+const colorCmd = defineCommand({
+  meta: {
+    description: `Set a project's colour (${PROJECT_COLORS.join(", ")}), or clear it with --none`,
+  },
+  args: {
+    name: { type: "positional", required: true, description: "Project name" },
+    color: {
+      type: "positional",
+      required: false,
+      description: `Colour id: ${PROJECT_COLORS.join(", ")}`,
+    },
+    none: { type: "boolean", description: "Clear the project's colour" },
+    json: { type: "boolean", description: "Output the updated project as JSON" },
+  },
+  run({ args }) {
+    const color = (args.color as string | undefined)?.trim();
+    const none = args.none === true;
+    if (color && none) {
+      console.error("--none and a colour are mutually exclusive");
+      process.exit(1);
+    }
+    if (!color && !none) {
+      console.error(`Provide a colour (${PROJECT_COLORS.join(", ")}) or --none`);
+      process.exit(1);
+    }
+    const store = createProjectsModule(STATE_DIR);
+    let record: ProjectRecord;
+    try {
+      record = setProjectColorLogic(store, args.name as string, none ? null : color!);
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exit(1);
+    }
+    if (args.json) {
+      console.log(JSON.stringify({ project: projectJson(record) }));
+    } else if (record.color) {
+      console.log(`Set "${record.name}" to ${record.color}`);
+    } else {
+      console.log(`Cleared the colour of "${record.name}"`);
+    }
   },
 });
 
@@ -294,6 +371,7 @@ export default defineCommand({
     add: addCmd,
     list: listCmd,
     rename: renameCmd,
+    color: colorCmd,
     archive: archiveCmd,
     unarchive: unarchiveCmd,
     set: setCmd,
