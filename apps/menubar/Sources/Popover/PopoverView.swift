@@ -22,92 +22,185 @@ struct PopoverView: View {
     @FocusState private var isNewProjectFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var phase: BezelPhase { BezelPhase(model: model) }
+    private let secondaryInk = Color(hex: 0x999BA2)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.lg) {
+        VStack(spacing: 22) {
             header
-            CountdownRing(model: model)
-                .frame(maxWidth: .infinity)
+            countdown
+            if isAddingProject {
+                newProjectField
+                    .transition(.reveal(reduceMotion: reduceMotion))
+            }
             controls
-            projectSection
             if let error = model.lastError {
                 errorRow(error)
                     .transition(.reveal(reduceMotion: reduceMotion))
             }
-            Divider()
+            if let message = model.notificationAuthorization.problemMessage {
+                Button {
+                    actions.open(.notificationSettings)
+                } label: {
+                    Label("Notifications are off…", systemImage: "bell.slash")
+                        .foregroundStyle(PmdrColor.warning)
+                }
+                .buttonStyle(.plain)
+                .help(message)
+            }
             links
         }
-        .padding(Spacing.lg)
+        .font(.system(size: 13))
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
         .frame(width: 300)
+        // AppKit clips full-size content to the native glass silhouette.
+        // Tint the arrow as well, keeping controls within the safe area.
+        .background {
+            BezelGlassTint().ignoresSafeArea()
+        }
+        .environment(\.colorScheme, .dark)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: isAddingProject)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.lastError)
     }
 
     // MARK: Header
 
-    private var header: some View {
-        HStack {
-            Text(model.phaseLabel)
-                .font(PmdrFont.badge)
-                .foregroundStyle(PmdrColor.phase(model.phaseTint))
-                .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, 3)
-                .background(PmdrColor.phase(model.phaseTint).opacity(0.15), in: Capsule())
-                .animation(Motion.snappy, value: model.phaseTint)
-            Spacer()
-            Text(model.todayLabel)
-                .font(PmdrFont.counter)
-                .foregroundStyle(.secondary)
+    private var phaseTitle: String {
+        switch phase {
+        case .idle: return "Ready"
+        case .focus: return "Focus"
+        case .paused: return "Paused"
+        case .breakTime: return model.isBreakReady ? "Break ready" : "Break"
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 7) {
+            Group {
+                if phase == .idle || phase == .paused {
+                    Circle().strokeBorder(secondaryInk, lineWidth: model.isPaused ? 1.5 : 1)
+                } else {
+                    Circle().fill(phase.accent)
+                }
+            }
+            .frame(width: 6, height: 6)
+            Text(phaseTitle)
+                .fontWeight(.regular)
+                .tracking(0.13)
+                .foregroundStyle(phase == .paused ? Color(hex: 0xA3A5AB) : Bezel.ink)
+            Spacer()
+            sessionMarks
+        }
+        .frame(height: 16)
+    }
+
+    private var sessionMarks: some View {
+        let goal = max(1, model.config.dailyGoal)
+        let done = model.todayFocusBlocks
+        // Settings allow up to 99 blocks. Fall back to the exact count when
+        // the marks would crowd the phase label.
+        return Group {
+            if goal > 20 {
+                Text(model.todayLabel).foregroundStyle(secondaryInk)
+            } else {
+                HStack(spacing: 4) {
+                    ForEach(0 ..< goal, id: \.self) { index in
+                        Group {
+                            if index < done {
+                                Circle().fill(secondaryInk)
+                            } else if index == done && phase == .paused {
+                                Circle().strokeBorder(secondaryInk, lineWidth: 1)
+                            } else if index == done && phase == .focus {
+                                Circle().fill(phase.accent)
+                            } else {
+                                Circle().fill(Color(hex: 0x41434A))
+                            }
+                        }
+                        .frame(width: 4, height: 4)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.todayLabel)
+        .help(model.todayLabel)
+    }
+
+    // MARK: Countdown
+
+    private var countdown: some View {
+        ZStack {
+            BezelDial(model: model)
+                .accessibilityHidden(true)
+            VStack(spacing: 4) {
+                Text(model.displayTime)
+                    .font(PmdrFont.timerHero)
+                    .tracking(-1.08)
+                    .foregroundStyle(phase == .paused ? Color(hex: 0x8B8D93) : Bezel.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 166, height: 58)
+                    .contentTransition(.numericText(countsDown: true))
+                projectMenu
+                    .frame(height: 16)
+            }
+        }
+        .frame(width: 212, height: 212)
+        // Animate a phase change, never the per-second tick.
+        .animation(Motion.unlessReduced(Motion.snappy, reduceMotion), value: phase)
     }
 
     // MARK: Controls
 
-    private var primaryTint: Color {
-        model.activeSession?.phase == .break ? PmdrColor.break : PmdrColor.focus
-    }
-
     private var controls: some View {
-        HStack(spacing: Spacing.sm) {
+        let highlighted = model.isIdle || model.isPaused
+        let accent = model.isBreakReady ? Bezel.moon : Bezel.amber
+        let primaryTitle = model.isBreakReady ? "Start break" : model.primaryAction.title
+        let stopTitle = model.isBreakReady ? "Skip break" : "Stop"
+        return HStack(spacing: 8) {
             Button {
                 model.performPrimary()
             } label: {
-                Label {
-                    Text(model.primaryAction.title)
-                } icon: {
+                HStack(spacing: 8) {
                     Image(systemName: model.primaryAction.systemImage)
-                        .contentTransition(.symbolEffect(.replace))
+                        .font(.system(size: 11, weight: .medium))
+                        .accessibilityHidden(true)
+                    Text(primaryTitle)
+                        .fontWeight(.regular)
                 }
+                .foregroundStyle(highlighted ? Bezel.ground : Bezel.ink)
                 .frame(maxWidth: .infinity)
+                .frame(height: 36)
+                .background(highlighted ? accent : Color(hex: 0x303239), in: Capsule())
+                .contentShape(Capsule())
             }
-            .buttonStyle(.borderedProminent)
-            .tint(primaryTint)
+            .help(primaryTitle)
             .keyboardShortcut(isAddingProject ? nil : .defaultAction)
 
             if model.canStop {
                 Button(role: .destructive) {
                     model.stop()
                 } label: {
-                    Label("Stop", systemImage: "stop.fill")
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(secondaryInk)
+                        .frame(width: 9, height: 9)
+                        .frame(width: 36, height: 36)
+                        .overlay(Circle().strokeBorder(Color(hex: 0x474950), lineWidth: 1))
+                        .contentShape(Circle())
                 }
+                .accessibilityLabel(stopTitle)
+                .help(stopTitle)
                 .transition(.opacity)
             }
         }
-        .controlSize(.large)
-        .animation(Motion.snappy, value: model.primaryAction)
-        .animation(Motion.snappy, value: model.canStop)
+        .buttonStyle(TimerButtonStyle())
+        .animation(Motion.unlessReduced(Motion.snappy, reduceMotion), value: model.primaryAction)
     }
 
     // MARK: Projects
-
-    private var projectSection: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            projectMenu
-            if isAddingProject {
-                newProjectField
-                    .transition(.reveal(reduceMotion: reduceMotion))
-            }
-        }
-    }
 
     /// Idle: picking a project starts a block on it. Active: switches the
     /// running block's project.
@@ -120,7 +213,7 @@ struct PopoverView: View {
                 Button {
                     choose(project.name)
                 } label: {
-                    if project.name == model.currentProject {
+                    if project.name == model.displayProject {
                         Label(project.name, systemImage: "checkmark")
                     } else {
                         Text(project.name)
@@ -131,7 +224,7 @@ struct PopoverView: View {
             Button {
                 choose(nil)
             } label: {
-                if !model.isIdle && model.currentProject == nil {
+                if model.displayProject == nil {
                     Label("None", systemImage: "checkmark")
                 } else {
                     Text("None")
@@ -142,19 +235,26 @@ struct PopoverView: View {
                 isNewProjectFocused = true
             }
         } label: {
-            HStack(spacing: Spacing.xs) {
-                Image(systemName: "folder")
-                    .foregroundStyle(.secondary)
-                Text(model.isIdle ? "Start with project" : "Project")
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: Spacing.sm)
-                Text(model.displayProject ?? "None")
+            HStack(spacing: 4) {
+                Text(phase == .breakTime ? "Look away for a bit" : model.displayProject ?? "No project")
                     .lineLimit(1)
                     .truncationMode(.tail)
+                if model.isIdle {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .medium))
+                }
             }
+            .foregroundStyle(secondaryInk)
+            .frame(maxWidth: 150)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.visible)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(model.isIdle ? "Start with project" : "Switch project")
+        .accessibilityValue(model.displayProject ?? "No project")
+        .help(model.isIdle ? "Start with project" : "Switch project")
     }
 
     private func choose(_ project: String?) {
@@ -211,117 +311,63 @@ struct PopoverView: View {
     // MARK: Links
 
     private var links: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            if let message = model.notificationAuthorization.problemMessage {
-                LinkRow(title: "Notifications are off…", systemImage: "bell.slash", tint: PmdrColor.warning) {
-                    actions.open(.notificationSettings)
-                }
-                .help(message)
+        HStack(spacing: 18) {
+            Button("Insights") { actions.open(.insights) }
+            Button("Projects") { actions.open(.manageProjects) }
+            Button("Settings") { actions.open(.settings) }
+                .keyboardShortcut(",", modifiers: .command)
+            Spacer(minLength: 0)
+            Button(action: actions.quit) {
+                Image(systemName: "power")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(hex: 0x82858C))
             }
-            LinkRow(title: "Insights…", systemImage: "chart.bar") { actions.open(.insights) }
-            LinkRow(title: "Manage projects…", systemImage: "folder.badge.gearshape") {
-                actions.open(.manageProjects)
-            }
-            LinkRow(title: "Settings…", systemImage: "gearshape", shortcut: ",") { actions.open(.settings) }
-            Divider().padding(.vertical, Spacing.xs)
-            LinkRow(title: "Quit pmdr", systemImage: "power", shortcut: "q") { actions.quit() }
+            .accessibilityLabel("Quit pmdr")
+            .help("Quit pmdr")
+            .keyboardShortcut("q", modifiers: .command)
+        }
+        .buttonStyle(FooterButtonStyle())
+        .foregroundStyle(secondaryInk)
+        .frame(height: 16)
+        .padding(.top, 15)
+        .overlay(alignment: .top) {
+            Color(hex: 0x34363C).frame(height: 1)
         }
     }
 }
 
-// MARK: - Countdown ring
-
-/// Progress ring with the large countdown and project name. The per-second
-/// tick never animates; only discontinuous jumps (start, pause/resume, skip,
-/// phase change) roll the digits and sweep the ring.
-private struct CountdownRing: View {
-    let model: AppModel
+private struct TimerButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let lineWidth: CGFloat = 6
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(Motion.hover, value: configuration.isPressed)
+    }
+}
 
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(PmdrColor.track, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: model.progress)
-                .stroke(
-                    PmdrColor.phase(model.phaseTint),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+private struct FooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Item(configuration: configuration)
+    }
+
+    private struct Item: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovered = false
+
+        var body: some View {
+            configuration.label
+                .padding(6)
+                .contentShape(Rectangle())
+                .background(
+                    hovered || configuration.isPressed ? PmdrColor.rowHighlight : .clear,
+                    in: RoundedRectangle(cornerRadius: Radius.row)
                 )
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: Spacing.xxs) {
-                Text(model.displayTime)
-                    .font(PmdrFont.timerHero)
-                    .contentTransition(.numericText(countsDown: true))
-                Text(model.displayProject ?? "No project")
-                    .font(PmdrFont.subtitle)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.horizontal, Spacing.xl)
-            }
-        }
-        .frame(width: 168, height: 168)
-        // Keyed on the discontinuity, not on time: ticks change neither value,
-        // so they render without animation.
-        .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.primaryAction)
-        .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.activeSession?.phase)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(model.phaseLabel), \(model.displayTime)")
-        .accessibilityValue(model.displayProject ?? "No project")
-    }
-}
-
-// MARK: - Link row
-
-/// A full-width plain row with an icon, title, optional ⌘-shortcut hint and a
-/// hover highlight — the popover's stand-in for menu items.
-private struct LinkRow: View {
-    let title: String
-    let systemImage: String
-    var shortcut: KeyEquivalent?
-    var tint: Color = .primary
-    let action: () -> Void
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack {
-                Label(title, systemImage: systemImage)
-                    .foregroundStyle(tint)
-                Spacer()
-                if let shortcut {
-                    Text("⌘\(String(shortcut.character).uppercased())")
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .padding(.horizontal, Spacing.sm)
-            .padding(.vertical, Spacing.xs)
-            .background(
-                isHovering ? PmdrColor.rowHighlight : .clear,
-                in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            withAnimation(Motion.hover) { isHovering = hovering }
-        }
-        .modifier(OptionalShortcut(shortcut: shortcut))
-    }
-}
-
-private struct OptionalShortcut: ViewModifier {
-    let shortcut: KeyEquivalent?
-
-    func body(content: Content) -> some View {
-        if let shortcut {
-            content.keyboardShortcut(shortcut, modifiers: .command)
-        } else {
-            content
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .onHover { hovered = $0 }
+                .animation(Motion.hover, value: hovered)
+                .padding(-6)
         }
     }
 }

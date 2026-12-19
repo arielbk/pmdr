@@ -8,30 +8,13 @@ import SwiftUI
 
 // MARK: - Color
 
-/// Semantic colors. Phase colors match the floating timer's AppKit palette
-/// (`systemRed` / `systemGreen` / secondary label) so ported and unported
-/// surfaces agree.
 enum PmdrColor {
-    /// A focus block is counting down.
-    static let focus = Color(nsColor: .systemRed)
-    /// A break is counting down.
-    static let `break` = Color(nsColor: .systemGreen)
-    /// Idle or paused — nothing is counting down.
-    static let muted = Color.secondary
     /// Something needs the user's attention (e.g. notifications are off).
     static let warning = Color(nsColor: .systemOrange)
     /// Hover/pressed fill for plain rows.
     static let rowHighlight = Color.primary.opacity(0.08)
     /// Unfilled track behind progress rings and bars.
     static let track = Color.primary.opacity(0.1)
-
-    static func phase(_ tint: PhaseTint) -> Color {
-        switch tint {
-        case .focus: return focus
-        case .break: return `break`
-        case .muted: return muted
-        }
-    }
 }
 
 // MARK: - Spacing
@@ -66,15 +49,11 @@ enum Radius {
 /// `monospacedDigit()` style so its width never jitters as it ticks.
 enum PmdrFont {
     /// The big countdown in the popover ring.
-    static let timerHero = Font.system(size: 44, weight: .light, design: .rounded).monospacedDigit()
+    static let timerHero = Font.system(size: 54, weight: .thin).monospacedDigit()
     /// The floating timer's countdown.
-    static let timerOverlay = Font.system(size: 36, weight: .semibold).monospacedDigit()
-    /// Small inline countdowns and counters (e.g. "3 / 8 today").
-    static let counter = Font.caption.monospacedDigit()
+    static let timerOverlay = Font.system(size: 30, weight: .thin).monospacedDigit()
     /// Uppercase-ish phase badges.
     static let badge = Font.caption.weight(.semibold)
-    /// Secondary line under a headline (project name).
-    static let subtitle = Font.callout
 
     // The menu-bar title's font (menu-bar size, monospaced digits) lives in
     // `BrandIcon.menuBarTitle` — AppKit, since the status item title is an

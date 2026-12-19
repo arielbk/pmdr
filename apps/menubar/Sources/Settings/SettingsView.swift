@@ -9,8 +9,11 @@ import SwiftUI
 struct SettingsView: View {
     let model: SettingsModel
 
+    @AppStorage("autoStartBreaks") private var autoStartBreaks = false
     @State private var isConfirmingRestore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isAtDefaults: Bool { model.isAtDefaults && !autoStartBreaks }
 
     var body: some View {
         Form {
@@ -33,6 +36,9 @@ struct SettingsView: View {
                 ForEach(SettingsNumber.allCases, id: \.self) { number in
                     numberRow(number)
                 }
+                Toggle("Start breaks automatically", isOn: $autoStartBreaks)
+                    .toggleStyle(.switch)
+                    .help("Start a break when focus ends while the menu bar app is running.")
             }
 
             Section("Sounds") {
@@ -58,7 +64,7 @@ struct SettingsView: View {
                 HStack {
                     Spacer()
                     Button("Restore Defaults…") { isConfirmingRestore = true }
-                        .disabled(model.isAtDefaults)
+                        .disabled(isAtDefaults)
                         .help("Reset every setting in this window to its default.")
                 }
             }
@@ -72,9 +78,12 @@ struct SettingsView: View {
             "Restore default settings?",
             isPresented: $isConfirmingRestore
         ) {
-            Button("Restore Defaults", role: .destructive) { model.restoreDefaults() }
+            Button("Restore Defaults", role: .destructive) {
+                autoStartBreaks = false
+                model.restoreDefaults()
+            }
         } message: {
-            Text("Timer lengths, sounds and keyboard shortcuts go back to their defaults. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
+            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks turn off. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
         }
     }
 
@@ -89,11 +98,7 @@ struct SettingsView: View {
         )
         return LabeledContent(number.title) {
             HStack(spacing: Spacing.xs) {
-                TextField(number.title, value: value, format: .number)
-                    .labelsHidden()
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                    .frame(width: 48)
+                SettingsNumberField(number: number, value: value)
                 Text(number.unit)
                     .foregroundStyle(.secondary)
                     .frame(width: 44, alignment: .leading)
@@ -149,6 +154,37 @@ struct SettingsView: View {
             .help("Dismiss")
             .accessibilityLabel("Dismiss error")
         }
+    }
+}
+
+/// Keep the editable string separate from the live integer so clearing a
+/// field to type its replacement never sends a zero to the CLI.
+private struct SettingsNumberField: View {
+    let number: SettingsNumber
+    @Binding var value: Int
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField(number.title, text: $draft)
+            .labelsHidden()
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .frame(width: 48)
+            .focused($focused)
+            .onChange(of: value, initial: true) { _, current in
+                // Follow steppers, restored defaults and failed-write rollback.
+                draft = String(current)
+            }
+            .onChange(of: draft) { previous, proposed in
+                let accepted = number.editingText(proposed, replacing: previous)
+                if accepted != proposed { draft = accepted }
+                if let next = Int(accepted), next != value { value = next }
+            }
+            .onSubmit { draft = String(value) }
+            .onChange(of: focused) { _, editing in
+                if !editing { draft = String(value) }
+            }
     }
 }
 

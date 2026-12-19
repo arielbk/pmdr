@@ -54,7 +54,7 @@ final class CapturePanelControllerTests: XCTestCase {
 
         XCTAssertEqual(
             controller.panel?.frame.size,
-            OverlaySurface.standard.panelSize(forVisualSize: NSSize(width: 480, height: 46))
+            OverlaySurface.standard.panelSize(forVisualSize: NSSize(width: 480, height: 48))
         )
     }
 
@@ -278,7 +278,7 @@ final class CapturePanelControllerTests: XCTestCase {
         let state = makeState(notes: 0)
         let controller = CapturePanelController(
             state: state,
-            iconProvider: { nil },
+            model: AppModel(commands: PmdrClient(), lastProjectReader: { nil }),
             positionStore: store,
             screenProvider: { activeScreen }
         )
@@ -326,7 +326,7 @@ final class CapturePanelControllerTests: XCTestCase {
         let screen = screen ?? TestScreen(displayID: 100, frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
         let controller = CapturePanelController(
             state: state ?? makeState(notes: 0),
-            iconProvider: { nil },
+            model: AppModel(commands: PmdrClient(), lastProjectReader: { nil }),
             positionStore: store ?? CapturePanelPosition(defaults: makeDefaults()),
             screenProvider: { screen }
         )

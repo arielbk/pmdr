@@ -24,6 +24,9 @@ public final class FloatingTimerState {
     /// Pointer is over the overlay's surface. Fed by the AppKit shell's
     /// tracking area (the panel is never key, so SwiftUI hover is unreliable).
     public var isHovered = false
+
+    /// The shell chooses the side with room for the controls as the puck moves.
+    public var expandsLeft = false
     /// The inline new-project field is open. The shell makes the panel key
     /// while this is true so the field can take typing.
     public private(set) var isAddingProject = false

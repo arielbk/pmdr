@@ -23,20 +23,17 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
     static let collapsedPanelSize = surface.panelSize(
         forVisualSize: NSSize(width: CapturePanelLayout.width, height: CapturePanelLayout.rowHeight)
     )
-    private static let showFadeDuration: TimeInterval = 0.12
 
     let state: CapturePanelState
     private(set) var panel: NSPanel?
 
-    private let iconProvider: () -> NSImage?
+    private let model: AppModel
     private let positionStore: CapturePanelPosition
     private let screenProvider: () -> NSScreen?
 
     init(
         state: CapturePanelState,
-        iconProvider: @escaping () -> NSImage? = {
-            BrandIcon.templateImage(.filled, size: NSSize(width: CaptureView.iconSize.width, height: CaptureView.iconSize.height))
-        },
+        model: AppModel,
         positionStore: CapturePanelPosition = CapturePanelPosition(),
         screenProvider: @escaping () -> NSScreen? = {
             let mouse = NSEvent.mouseLocation
@@ -46,7 +43,7 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
         }
     ) {
         self.state = state
-        self.iconProvider = iconProvider
+        self.model = model
         self.positionStore = positionStore
         self.screenProvider = screenProvider
         super.init()
@@ -69,7 +66,6 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
     func show() {
         let panel = panel ?? makePanel()
         self.panel = panel
-        let wasVisible = panel.isVisible
         // A fresh presentation must not replay the previous one's collapse.
         var reset = Transaction()
         reset.disablesAnimations = true
@@ -77,21 +73,10 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
         panel.setContentSize(Self.collapsedPanelSize)
         position(panel, on: screenProvider())
         NSApp.activate(ignoringOtherApps: true)
-        if !wasVisible {
-            panel.alphaValue = 0
-        }
         panel.makeKeyAndOrderFront(nil)
-        if !wasVisible {
-            // Fast enough never to block typing; focus is already in the field.
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = Self.showFadeDuration
-                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                panel.animator().alphaValue = 1
-            }
-        }
     }
 
-    /// Dismisses instantly: exits are quicker than entrances.
+    /// Like the summon shortcut, dismissal takes effect immediately.
     func hide() {
         saveCurrentPosition()
         panel?.orderOut(nil)
@@ -167,13 +152,12 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         Self.surface.configure(panel)
-        // SwiftUI draws the shadow (`.overlaySurface()`), so it follows the
-        // surface through the history animation without `invalidateShadow()`.
+        // The SwiftUI shadow follows the surface as history unfolds.
         panel.hasShadow = false
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.state.cancel() }
 
-        let host = NSHostingView(rootView: CapturePanelRoot(state: state, icon: iconProvider()))
+        let host = NSHostingView(rootView: CapturePanelRoot(state: state, model: model))
         // The controller sizes the window; SwiftUI must not impose min/max.
         host.sizingOptions = []
         host.frame = frame
@@ -204,10 +188,10 @@ final class CapturePanelController: NSObject, NSWindowDelegate {
 /// animation state start fresh, and pads it for the shadow.
 private struct CapturePanelRoot: View {
     let state: CapturePanelState
-    let icon: NSImage?
+    let model: AppModel
 
     var body: some View {
-        CaptureView(state: state, icon: icon)
+        CaptureView(state: state, model: model)
             .id(state.presentationID)
             .padding(OverlaySurface.standard.shadowMargin)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -224,6 +208,15 @@ final class CapturePanel: NSPanel {
     private static let escapeKeyCode: UInt16 = 53
 
     override var canBecomeKey: Bool { true }
+
+    // AppKit owns the insertion point while its field editor is active.
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        if accepted, let editor = firstResponder as? NSTextView, editor.isFieldEditor {
+            editor.insertionPointColor = NSColor(Bezel.amber)
+        }
+        return accepted
+    }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         frameRect

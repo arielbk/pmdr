@@ -1,7 +1,7 @@
 # pmdr
 
 <p align="center">
-  <img src="design/brand/pmdr-tomato.svg" width="144" alt="pmdr tomato mark">
+  <img src="design/brand/pmdr-app-icon.svg" width="144" alt="pmdr Bezel icon">
 </p>
 
 A pomodoro timer with shared session state, surfaced through a CLI and a native macOS menubar app. One running session, many ways to drive it: start it in one terminal, check status from another, pause it with a global hotkey from the menubar, assign sessions to projects, and let agents (or scripts) read whether you're currently in deep focus.

@@ -88,6 +88,7 @@ public final class AppModel {
     @ObservationIgnored private let commands: any PmdrCommanding
     @ObservationIgnored private let poller: StatusPoller
     @ObservationIgnored private var notifier: PhaseNotifier?
+    @ObservationIgnored private let autoStartBreaks: () -> Bool
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async -> Void
     @ObservationIgnored private let lastProjectReader: () -> String?
@@ -108,6 +109,7 @@ public final class AppModel {
         commands: any PmdrCommanding,
         notifier: PhaseNotifier? = nil,
         now: @escaping () -> Date = Date.init,
+        autoStartBreaks: @escaping () -> Bool = { false },
         scheduleTick: @escaping CountdownTickScheduler.Schedule = AppModel.runLoopSchedule,
         sleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
@@ -117,6 +119,7 @@ public final class AppModel {
         self.commands = commands
         self.poller = StatusPoller(fetcher: commands)
         self.notifier = notifier
+        self.autoStartBreaks = autoStartBreaks
         self.clock = now
         self.now = now()
         self.sleep = sleep
@@ -150,6 +153,11 @@ public final class AppModel {
         return false
     }
 
+    public var isBreakReady: Bool {
+        guard case .paused(let active) = status else { return false }
+        return active.phase == .break && active.remainingMs == active.durationMs
+    }
+
     public var currentProject: String? { activeSession?.project }
 
     /// What the popover shows as the block's project: the active one, or the
@@ -168,6 +176,7 @@ public final class AppModel {
     public var phaseLabel: String {
         guard let active = activeSession else { return "Idle" }
         let phase = active.phase == .focus ? "Focus" : "Break"
+        if isBreakReady { return "Break ready" }
         return isPaused ? "\(phase) · paused" : phase
     }
 
@@ -182,7 +191,12 @@ public final class AppModel {
     }
 
     /// 0...1 progress through the current block.
-    public var progress: Double {
+    public var progress: Double { progress(at: now) }
+
+    /// The dial samples the same clock between the title's whole-second ticks.
+    public var continuousProgress: Double { progress(at: clock()) }
+
+    private func progress(at date: Date) -> Double {
         switch status {
         case .idle:
             return 0
@@ -191,7 +205,7 @@ public final class AppModel {
             return min(1, max(0, 1 - Double(active.remainingMs) / Double(active.durationMs)))
         case .running(let active):
             guard active.durationMs > 0, let endsAt = active.endsAt else { return 0 }
-            let remaining = Double(endsAt) - now.timeIntervalSince1970 * 1_000
+            let remaining = Double(endsAt) - date.timeIntervalSince1970 * 1_000
             return min(1, max(0, 1 - remaining / Double(active.durationMs)))
         }
     }
@@ -474,14 +488,29 @@ public final class AppModel {
 
     private func tick() {
         now = clock()
+        // Ask the CLI to advance the phase at zero instead of waiting up to
+        // five seconds for the next background poll.
+        if case .running(let active) = status, let end = active.endsAt, end <= nowMs() {
+            Task { [weak self] in await self?.poll() }
+        }
     }
 
     /// The one place a status lands.
     private func apply(_ newStatus: Status) {
+        let previous = status
         if status != newStatus { status = newStatus }
         now = clock()
         refreshLastUsedProject()
         tickScheduler?.reschedule(for: newStatus)
+
+        // Only resume a fresh break following the exact focus we watched.
+        // Never pick up an old pending break on launch or after sleep.
+        if case .running(let focus) = previous, focus.phase == .focus,
+           case .paused(let rest) = newStatus, isBreakReady,
+           focus.endsAt == rest.startedAt,
+           (0...10_000).contains(nowMs() - rest.startedAt), autoStartBreaks() {
+            resume()
+        }
     }
 
     private func refreshLastUsedProject() {

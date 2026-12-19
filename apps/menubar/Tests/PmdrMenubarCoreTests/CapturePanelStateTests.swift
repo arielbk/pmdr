@@ -71,9 +71,9 @@ final class CapturePanelStateTests: XCTestCase {
         })
 
         await state.prepareForShow().value
-        XCTAssertEqual(state.historyTitle, "Today · 1")
+        XCTAssertEqual(state.historyTitle, "1 today")
         await state.prepareForShow().value
-        XCTAssertEqual(state.historyTitle, "Today · 2")
+        XCTAssertEqual(state.historyTitle, "2 today")
     }
 
     func testAStaleLoadDoesNotOverwriteANewerOne() async {
@@ -89,7 +89,7 @@ final class CapturePanelStateTests: XCTestCase {
         await fresh.value
         await stale.value
 
-        XCTAssertEqual(state.historyTitle, "Today · 2")
+        XCTAssertEqual(state.historyTitle, "2 today")
     }
 
     // MARK: - Count and availability
@@ -98,16 +98,19 @@ final class CapturePanelStateTests: XCTestCase {
         let state = makeState(notes: [note("a", minute: 0), note("b", minute: 1), note("c", minute: 2)])
         await state.prepareForShow().value
 
-        XCTAssertEqual(state.historyTitle, "Today · 3")
+        XCTAssertEqual(state.historyTitle, "3 today")
         XCTAssertEqual(state.historyAccessibilityLabel, "Today's notes: 3")
         XCTAssertTrue(state.isHistoryAvailable)
     }
 
-    func testZeroNotesIsAKnownCount() async {
+    func testEmptyDayShowsSaveHintAndKeepsHistoryAccessible() async {
         let state = makeState(notes: [])
         await state.prepareForShow().value
 
-        XCTAssertEqual(state.historyTitle, "Today · 0")
+        XCTAssertEqual(state.historyTitle, "↵ to save")
+        XCTAssertEqual(state.historyAccessibilityLabel, "Today's notes: 0")
+        state.toggleHistory()
+        XCTAssertEqual(state.historyTitle, "0 today")
         XCTAssertTrue(state.isHistoryAvailable)
     }
 
@@ -115,7 +118,7 @@ final class CapturePanelStateTests: XCTestCase {
         let state = makeState(notes: nil)
         await state.prepareForShow().value
 
-        XCTAssertEqual(state.historyTitle, "Today · —")
+        XCTAssertEqual(state.historyTitle, "— today")
         XCTAssertEqual(state.historyAccessibilityLabel, "Today's notes: count unavailable")
         XCTAssertFalse(state.isHistoryAvailable)
     }
@@ -123,7 +126,7 @@ final class CapturePanelStateTests: XCTestCase {
     func testBeforeNotesLoadTheCountIsUnavailable() {
         let state = makeState(notes: [])
 
-        XCTAssertEqual(state.historyTitle, "Today · —")
+        XCTAssertEqual(state.historyTitle, "— today")
         XCTAssertFalse(state.isHistoryAvailable)
     }
 

@@ -2,7 +2,7 @@ import XCTest
 @testable import PmdrMenubarCore
 
 /// Records every CLI call; `status()` returns whatever was last set.
-private actor RecordingCommands: PmdrCommanding {
+actor RecordingCommands: PmdrCommanding {
     enum Call: Equatable {
         case start(String?), pause, resume, stop, setProject(String?)
     }

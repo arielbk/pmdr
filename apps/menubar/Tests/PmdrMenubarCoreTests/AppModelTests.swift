@@ -157,13 +157,68 @@ final class AppModelTests: XCTestCase {
         lastProjectOnDisk = nil
     }
 
-    private func makeModel() -> AppModel {
+    private func makeModel(autoStart: Bool = false) -> AppModel {
         AppModel(
             commands: commands,
             now: { [unowned self] in self.clock },
+            autoStartBreaks: { autoStart },
             scheduleTick: ticks.schedule,
             lastProjectReader: { [unowned self] in self.lastProjectOnDisk }
         )
+    }
+
+    func test_dialProgressInterpolatesWithoutChangingTitle() async {
+        let model = makeModel()
+        await commands.set(status: .running(active(remainingMs: 60_000, endsAt: t0Ms + 60_000, durationMs: 60_000)))
+        await model.poll()
+        clock = t0.addingTimeInterval(0.5)
+        XCTAssertEqual(model.continuousProgress, 0.5 / 60, accuracy: 0.00001)
+        XCTAssertEqual(model.title, "1:00")
+        await commands.set(status: .paused(active(remainingMs: 30_000, endsAt: nil, durationMs: 60_000)))
+        await model.poll()
+        clock = t0.addingTimeInterval(3)
+        XCTAssertEqual(model.continuousProgress, 0.5)
+    }
+
+    private var readyBreak: Status {
+        .paused(.init(remainingMs: 300_000, durationMs: 300_000, startedAt: t0Ms,
+                      phase: .break, completedFocusBlocks: 1))
+    }
+
+    func test_autoStartOnlyResumesAnObservedFreshTransitionOnce() async {
+        let model = makeModel(autoStart: true)
+        await commands.set(status: .running(active(endsAt: t0Ms)))
+        await model.poll()
+        await commands.set(status: readyBreak)
+        await model.poll()
+        await model.pendingMutations?.value
+        await model.poll()
+        let resumes = await commands.count(.resume)
+        XCTAssertEqual(resumes, 1)
+    }
+
+    func test_pendingBreakWaitsByDefault() async {
+        let model = makeModel()
+        await commands.set(status: .running(active(endsAt: t0Ms)))
+        await model.poll()
+        await commands.set(status: readyBreak)
+        await model.poll()
+        XCTAssertTrue(model.isBreakReady)
+        XCTAssertNil(model.pendingMutations)
+    }
+
+    func test_autoStartDoesNotResumeOnLaunchOrAfterSleep() async {
+        let model = makeModel(autoStart: true)
+        await commands.set(status: readyBreak)
+        await model.poll()
+        XCTAssertNil(model.pendingMutations)
+        await commands.set(status: .running(active(endsAt: t0Ms)))
+        await model.poll()
+        clock = t0.addingTimeInterval(120)
+        await commands.set(status: readyBreak)
+        await model.poll()
+        XCTAssertTrue(model.isBreakReady)
+        XCTAssertNil(model.pendingMutations)
     }
 
     // MARK: Initial state

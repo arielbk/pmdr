@@ -34,6 +34,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        // End a temporary blank edit before reusing this window.
+        window.makeFirstResponder(nil)
         // Don't lose a stepper change still waiting on the debounce.
         model.flush()
     }

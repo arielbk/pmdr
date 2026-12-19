@@ -2,113 +2,121 @@ import AppKit
 import PmdrMenubarCore
 import SwiftUI
 
-/// What the floating timer can ask its host to do beyond `FloatingTimerState`
-/// intents.
 struct FloatingTimerViewActions {
     var hide: () -> Void
     var open: (AppDestination) -> Void
     var quit: () -> Void
 }
 
-/// The floating timer overlay: phase, project, a large countdown and today's
-/// focus-block dots. Hover swaps the project label for a picker and the dots
-/// for timer controls, and reveals close / overflow buttons in the corners.
-///
-/// Thin by design — reads `FloatingTimerState` and calls its intents.
+/// The compact puck gives a sense of time without a second countdown.
+/// Hover to read the time and control the session, or right-click for app actions.
 struct FloatingTimerView: View {
     @Bindable var state: FloatingTimerState
     let actions: FloatingTimerViewActions
 
-    /// The visible surface; the hosting panel adds the shadow margin.
-    static let visualSize = CGSize(width: 240, height: 136)
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFieldFocused: Bool
 
-    private var slotWidth: CGFloat { Self.visualSize.width - Spacing.md * 2 }
+    private var phase: BezelPhase { BezelPhase(model: state.model) }
+    private var primaryTitle: String { state.model.isBreakReady ? "Start break" : state.primaryAction.title }
+    private var stopTitle: String { state.model.isBreakReady ? "Skip break" : "Stop" }
+    private var expanded: Bool { state.showsControls }
 
     var body: some View {
-        VStack(spacing: Spacing.xxs) {
-            Text(state.phaseLabel)
-                .font(PmdrFont.badge)
-                .kerning(0.6)
-                .foregroundStyle(state.isMuted ? .tertiary : .secondary)
+        let size = expanded ? FloatingTimerLayout.pill : FloatingTimerLayout.puck
+        let diameter: CGFloat = expanded ? 64 : 80
+        let anchor: Alignment = state.expandsLeft ? .trailing : .leading
 
-            projectSlot
-                .frame(width: slotWidth, height: 22)
-
-            countdown
-                .padding(.bottom, Spacing.xxs)
-
-            bottomSlot
-                .frame(width: slotWidth, height: 24)
-        }
-        // Horizontal inset only: the stack centres vertically in the surface,
-        // as the AppKit overlay did, so the 36 pt countdown has room to breathe.
-        .padding(.horizontal, Spacing.md)
-        .frame(width: Self.visualSize.width, height: Self.visualSize.height)
-        .background(WindowDragArea())
-        .overlay(alignment: .topLeading) {
-            if state.showsControls {
-                closeButton
-                    .padding(Spacing.sm)
-                    .transition(.opacity)
+        // Keep the dial on one axis. Only the mask and surface stretch. The
+        // text keeps its final line width during a reveal or a fast reversal.
+        BezelDial(model: state.model)
+            .frame(width: diameter, height: diameter)
+            .overlay { centerGlyph }
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(state.phaseLabel.capitalized), \(state.time), \(state.projectName)")
+            .accessibilityValue(state.dotsAccessibilityLabel)
+            .accessibilityAction(named: Text(primaryTitle)) { state.performPrimary() }
+            .accessibilityAction(named: Text(stopTitle)) { state.stop() }
+            .frame(width: FloatingTimerLayout.puck.width)
+            .frame(width: size.width, height: size.height, alignment: anchor)
+            .overlay(alignment: anchor) {
+                if expanded {
+                    details
+                        .frame(width: 174)
+                        .offset(x: state.expandsLeft ? -94 : 94)
+                        .transition(.opacity)
+                }
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            if state.showsControls {
-                overflowMenu
-                    .padding(Spacing.sm)
-                    .transition(.opacity)
+            .background(WindowDragArea())
+            .clipShape(Capsule())
+            .background {
+                Capsule()
+                    .fill(PmdrColor.floatingBorder)
+                    .shadow(color: .black.opacity(0.35), radius: 15, y: 10)
+                    .overlay { Capsule().fill(phase.ground).padding(1) }
             }
-        }
-        .overlaySurface()
-        // Hover reveals fade only — opacity is fine under Reduce Motion too.
-        .animation(Motion.hover, value: state.showsControls)
-        .animation(Motion.snappy, value: state.isAddingProject)
+            .contentShape(Capsule())
+            .contextMenu {
+                Button("Hide timer", action: actions.hide)
+                Divider()
+                Button("Settings…") { actions.open(.settings) }
+                Button("Insights…") { actions.open(.insights) }
+                Button("Manage projects…") { actions.open(.manageProjects) }
+                Divider()
+                Button("Quit pmdr", action: actions.quit)
+            }
+            .frame(maxWidth: .infinity, alignment: anchor)
+            .animation(Motion.unlessReduced(FloatingTimerLayout.expansion, reduceMotion), value: expanded)
+            .animation(Motion.unlessReduced(Motion.snappy, reduceMotion), value: state.isAddingProject)
+            .environment(\.colorScheme, .dark)
     }
 
-    // MARK: Countdown
-
-    /// The per-second tick never animates: `discontinuity` only changes on
-    /// start, pause/resume, skip and phase change, so only those roll the
-    /// digits and cross-fade the phase color.
-    private var countdown: some View {
-        Text(state.time)
-            .font(PmdrFont.timerOverlay)
-            .foregroundStyle(PmdrColor.phase(state.tint))
-            .contentTransition(.numericText(countsDown: true))
-            .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: state.discontinuity)
-            .accessibilityLabel("\(state.phaseLabel.capitalized), \(state.time)")
+    @ViewBuilder private var centerGlyph: some View {
+        if phase == .idle || state.model.isBreakReady {
+            Image(systemName: "play.fill")
+                .resizable()
+                .frame(width: 12, height: 14)
+                .offset(x: 2)
+                .foregroundStyle(PmdrColor.floatingSecondary)
+        } else if phase == .paused {
+            pauseBars(width: 3.5, height: 14, gap: 4)
+                .foregroundStyle(PmdrColor.floatingPause)
+        }
     }
 
-    // MARK: Project
+    private func pauseBars(width: CGFloat, height: CGFloat, gap: CGFloat) -> some View {
+        HStack(spacing: gap) {
+            RoundedRectangle(cornerRadius: 1.2).frame(width: width, height: height)
+            RoundedRectangle(cornerRadius: 1.2).frame(width: width, height: height)
+        }
+    }
 
-    @ViewBuilder
-    private var projectSlot: some View {
+    @ViewBuilder private var details: some View {
         if state.isAddingProject {
             newProjectField
-                .transition(.opacity)
-        } else if state.showsControls {
-            projectPicker
-                .transition(.opacity)
         } else {
-            Text(state.projectName)
-                .font(PmdrFont.subtitle)
-                .foregroundStyle(state.hasProject ? .secondary : .tertiary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .transition(.opacity)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.time)
+                        .font(PmdrFont.timerOverlay)
+                        .tracking(-0.6)
+                        .foregroundStyle(Bezel.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(height: 34)
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: state.discontinuity)
+                    projectPicker
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                controls
+            }
         }
     }
 
-    /// Idle: picking a project starts a block on it. Active: switches the
-    /// running block's project. Same as the popover.
     private var projectPicker: some View {
         Menu {
-            if state.projects.isEmpty {
-                Text("No projects")
-            }
             ForEach(state.projects, id: \.self) { name in
                 Button {
                     state.choose(name)
@@ -130,165 +138,82 @@ struct FloatingTimerView: View {
                     Text("None")
                 }
             }
-            Button("New project…") {
-                state.beginAddingProject()
-            }
+            Button("New project…") { state.beginAddingProject() }
         } label: {
             Text(state.projectName)
-                .font(PmdrFont.subtitle)
+                .font(.system(size: 12))
+                .minimumScaleFactor(0.95)
+                .foregroundStyle(PmdrColor.floatingSecondary)
                 .lineLimit(1)
-                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 16)
+                .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.visible)
-        .fixedSize()
-        .frame(maxWidth: slotWidth)
-        .foregroundStyle(.secondary)
-        .help("Change project")
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .help("Change project: \(state.projectName)")
     }
 
     private var newProjectField: some View {
-        HStack(spacing: Spacing.xs) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             TextField("New project", text: $state.newProjectName)
-                .textFieldStyle(.plain)
-                .font(PmdrFont.subtitle)
-                .padding(.horizontal, Spacing.sm)
-                .padding(.vertical, 3)
-                .background(
-                    PmdrColor.rowHighlight,
-                    in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                )
+                .textFieldStyle(.roundedBorder)
                 .focused($isFieldFocused)
                 .onSubmit { state.commitNewProject() }
                 .onExitCommand { state.cancelAddingProject() }
                 .task {
-                    // The shell makes the panel key on the same change that
-                    // inserted this field; focus once that has landed.
+                    // Let the shell make the panel key before requesting focus.
                     await Task.yield()
                     isFieldFocused = true
                 }
-            Button(state.commitTitle) { state.commitNewProject() }
-                .buttonStyle(.borderless)
-                .controlSize(.small)
-                .disabled(!state.canCommitNewProject)
-        }
-    }
-
-    // MARK: Dots / controls
-
-    @ViewBuilder
-    private var bottomSlot: some View {
-        if state.showsControls {
-            controls
-                .transition(.opacity)
-        } else {
-            dots
-                .transition(.opacity)
+            HStack {
+                Button("Cancel") { state.cancelAddingProject() }
+                Button(state.commitTitle) { state.commitNewProject() }
+                    .disabled(!state.canCommitNewProject)
+            }
+            .controlSize(.small)
         }
     }
 
     private var controls: some View {
-        HStack(spacing: Spacing.sm) {
-            Button {
-                state.performPrimary()
-            } label: {
-                Label {
-                    Text(state.primaryAction.title)
-                } icon: {
-                    Image(systemName: state.primaryAction.systemImage)
-                        .contentTransition(.symbolEffect(.replace))
+        HStack(spacing: 6) {
+            Button { state.performPrimary() } label: {
+                Group {
+                    if state.primaryAction == .pause {
+                        pauseBars(width: 2.5, height: 10, gap: 3)
+                    } else {
+                        Image(systemName: state.primaryAction.systemImage)
+                            .font(.system(size: 11))
+                    }
                 }
+                .foregroundStyle(Bezel.ink)
+                .frame(width: 32, height: 32)
+                .background(PmdrColor.floatingControl, in: Circle())
+                .contentShape(Circle())
             }
-            Button {
-                state.stop()
-            } label: {
-                Label("Stop", systemImage: "stop.fill")
+            .help(primaryTitle)
+            .accessibilityLabel(primaryTitle)
+
+            Button { state.stop() } label: {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(PmdrColor.floatingSecondary)
+                    .frame(width: 9, height: 9)
+                    .frame(width: 32, height: 32)
+                    .overlay { Circle().strokeBorder(PmdrColor.floatingControlBorder) }
+                    .contentShape(Circle())
             }
+            .help(stopTitle)
+            .accessibilityLabel(stopTitle)
             .disabled(!state.canStop)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .font(.caption.weight(.medium))
-        .animation(Motion.snappy, value: state.primaryAction)
-    }
-
-    private var dots: some View {
-        HStack(spacing: FocusDot.spacing) {
-            ForEach(state.dots) { dot in
-                FocusDot(isFilled: dot.isFilled, isMuted: state.isMuted)
-                    .padding(.leading, dot.startsGroup ? FocusDot.groupGap - FocusDot.spacing : 0)
-            }
-        }
-        // A dot filling is a small celebratory moment: bouncy, unless Reduce
-        // Motion, where the fill simply appears.
-        .animation(Motion.unlessReduced(Motion.bouncy, reduceMotion), value: state.dots)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(state.dotsAccessibilityLabel)
-    }
-
-    // MARK: Corner buttons
-
-    private var closeButton: some View {
-        Button(action: actions.hide) {
-            Image(systemName: "xmark.circle.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(.tertiary)
+            .opacity(state.canStop ? 1 : 0.4)
         }
         .buttonStyle(.plain)
-        .help("Hide timer")
-        .accessibilityLabel("Hide timer")
-    }
-
-    /// The app menu minus the timer controls the overlay already shows. The
-    /// status item can be swallowed by the notch on a crowded menu bar, and the
-    /// overlay has its own global hotkey, so this doubles as the way in.
-    private var overflowMenu: some View {
-        Menu {
-            Button("Settings…") { actions.open(.settings) }
-            Button("Insights…") { actions.open(.insights) }
-            Button("Manage projects…") { actions.open(.manageProjects) }
-            Divider()
-            Button("Quit pmdr", action: actions.quit)
-        } label: {
-            Image(systemName: "ellipsis.circle.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(.tertiary)
-        }
-        // `.borderlessButton` tints the label itself and ignores
-        // `foregroundStyle`; a plain button-style menu keeps it grey like the
-        // close button.
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .fixedSize()
-        .help("Settings, insights and projects")
-        .accessibilityLabel("More")
     }
 }
 
-/// One focus block. Filling pops it from slightly small to full size.
-private struct FocusDot: View {
-    let isFilled: Bool
-    let isMuted: Bool
-
-    /// Matches the AppKit overlay's 11 pt ●/○ glyphs and their spacing.
-    static let diameter: CGFloat = 9
-    static let spacing: CGFloat = 5
-    static let groupGap: CGFloat = 11
-
-    var body: some View {
-        Circle()
-            .fill(isFilled ? PmdrColor.break.opacity(isMuted ? 0.4 : 1) : .clear)
-            .overlay {
-                Circle().strokeBorder(isFilled ? .clear : PmdrColor.emptyDot, lineWidth: 1.2)
-            }
-            .frame(width: Self.diameter, height: Self.diameter)
-            .scaleEffect(isFilled ? 1 : 0.86)
-    }
-}
-
-/// Lets empty parts of the surface drag the window. Placed as a background, so
-/// SwiftUI controls above it keep their clicks; only misses fall through.
+/// Misses fall through to the drag view, so controls keep their clicks.
 private struct WindowDragArea: NSViewRepresentable {
     final class DragView: NSView {
         override var mouseDownCanMoveWindow: Bool { true }

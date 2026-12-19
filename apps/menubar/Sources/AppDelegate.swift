@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
         let model = AppModel(
             commands: client,
             notifier: PhaseNotifier(presenter: presenter, soundPlayer: NSSoundPlayer()),
+            autoStartBreaks: { UserDefaults.standard.bool(forKey: "autoStartBreaks") },
             lastProjectReader: AppModel.lastProjectFileReader(
                 home: client.environment["HOME"] ?? NSHomeDirectory()
             )
@@ -91,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
             // nil means "count unavailable" — a failed CLI read must not be shown
             // as zero notes.
             notesProvider: { try? await client.todayNotes() }
-        ))
+        ), model: model)
     }
 
     /// A missing `pmdr` binary makes the app useless, so it gets a one-time

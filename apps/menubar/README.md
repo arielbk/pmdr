@@ -32,6 +32,21 @@ open apps/menubar/pmdr-menubar.xcodeproj
 
 The app is configured with `LSUIElement = true`, so it appears only in the menubar — no Dock icon, no main window. Click the `pmdr` item in the menubar to open its popover, and choose **Quit pmdr** (⌘Q) to terminate.
 
+## Bezel
+
+The dial shows time remaining. Hover over the floating ring for the countdown and controls. Click the project name to change projects. Right-click the timer to hide it or open app actions.
+
+To compare the native views with [Bezel · Final](https://app.paper.design/file/01MA5THZZ61KSGBDJ8280DNJC6/Pa3), run these commands from the repository root. The test renders five popovers, seven floating timer states and three note panels with a fixed clock and sample data.
+
+```sh
+scripts/menubar-gen.sh
+PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/bezel" scripts/menubar-test.sh BezelSnapshotTests
+```
+
+Automatic breaks are off by default. In Settings → Timer, turn on **Start breaks automatically** to start a fresh break when the menu bar app observes focus ending. A break already waiting on launch or more than ten seconds old still waits for you. This Mac preference leaves CLI-only behavior unchanged.
+
+A side-by-side preview build can pass `PMDR_APP_ID=dev.pmdr.bezelpreview` to xcodebuild for independent notification permissions and app preferences. Quit the other copy first. Both use the same CLI session, projects, timer durations and global shortcuts.
+
 ## Keys
 
 | Key | Where | Does |
@@ -66,11 +81,12 @@ apps/menubar/
 │   │   ├── Motion.swift         # animation presets + transitions (see migration brief)
 │   │   ├── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
 │   │   ├── CapturePanelTokens.swift # capture panel type styles + history motion
+│   │   ├── Bezel.swift          # shared dial and phase palette
 │   │   ├── FloatingTimerTokens.swift # tokens only the floating timer uses
 │   │   └── InsightsTokens.swift # project chart palette + window card surface
 │   ├── FloatingTimer/
-│   │   └── FloatingTimerView.swift # SwiftUI floating timer: countdown, dots, hover controls
-│   ├── BrandIcon.swift          # tomato template image + monospaced menu-bar title
+│   │   └── FloatingTimerView.swift # SwiftUI floating timer: ring, hover controls, project menu
+│   ├── BrandIcon.swift          # Bezel template image + monospaced menu-bar title
 │   ├── HotkeyManager.swift      # Carbon global-hotkey registration + ShortcutRecorderButton
 │   ├── MainMenu.swift           # hidden Edit menu so ⌘C/⌘V work in text fields
 │   ├── Settings/
@@ -96,7 +112,7 @@ apps/menubar/
 │       ├── SettingsModel.swift   # Settings state: clamping, debounced live-apply writes, shortcut conflicts
 │       ├── LoginItemToggle.swift # cached launch-at-login state, toggled via `pmdr app login`
 │       ├── LoginShellEnvironment.swift # resolves user login-shell PATH for CLI subprocesses
-│       ├── MenuBarIconStyle.swift # Status → icon weight / dimming / VoiceOver label
+│       ├── MenuBarIconStyle.swift # Status → phase / dimming / VoiceOver label
 │       ├── CapturePanelState.swift # capture draft, today's notes, history disclosure + sizing
 │       ├── NoteHistory.swift     # newest-first ordering + localized capture times
 │       ├── OptimisticTimerStatus.swift # expected Status after start/pause/resume/stop

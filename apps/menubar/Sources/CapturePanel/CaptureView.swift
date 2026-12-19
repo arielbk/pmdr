@@ -2,20 +2,13 @@ import AppKit
 import PmdrMenubarCore
 import SwiftUI
 
-/// Content of the quick-note capture panel: brand mark, note field and the
-/// `Today · N` disclosure, with today's notes unfolding beneath.
-///
-/// Thin by design — reads `CapturePanelState` and calls its intents. The
-/// panel shell keys this view's identity on `state.presentationID`, so every
-/// summon starts with fresh focus and a collapsed history.
+/// Quick capture with the phase ring and a disclosure for today's notes.
+/// Each summon has fresh focus and a collapsed history.
 struct CaptureView: View {
     @Bindable var state: CapturePanelState
-    var icon: NSImage?
+    let model: AppModel
 
-    /// Point size of the leading brand mark. The asset's bottom two units are
-    /// padding (see `BrandIcon`), so the fruit reads slightly smaller than this.
-    nonisolated static let iconSize = CGSize(width: 18, height: 20.25)
-
+    @State private var hoveringHistory = false
     @FocusState private var isFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -25,7 +18,15 @@ struct CaptureView: View {
     @State private var isContainerOpen = false
     @State private var isContentVisible = false
 
+    init(state: CapturePanelState, model: AppModel) {
+        self.state = state
+        self.model = model
+        _isContainerOpen = State(initialValue: state.isHistoryExpanded)
+        _isContentVisible = State(initialValue: state.isHistoryExpanded)
+    }
+
     var body: some View {
+        let surface = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(spacing: 0) {
             inputRow
             historyContainer
@@ -33,7 +34,19 @@ struct CaptureView: View {
         .frame(width: CapturePanelLayout.width, alignment: .top)
         .background(CaptureDragArea())
         .overlay(alignment: .top) { historyMeasurement }
-        .overlaySurface()
+        .clipShape(surface)
+        .background {
+            ZStack {
+                VisualEffectBackground(material: .popover, appearanceName: .darkAqua)
+                BezelGlassTint()
+            }
+            .clipShape(surface)
+            .allowsHitTesting(false)
+            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+            .shadow(color: .black.opacity(0.52), radius: 11, y: 5)
+        }
+        .overlay { surface.strokeBorder(CaptureColor.border, lineWidth: 1).allowsHitTesting(false) }
+        .environment(\.colorScheme, .dark)
         .onAppear { isFieldFocused = true }
         .onChange(of: state.isHistoryExpanded) { _, expanded in
             choreographHistory(expanded: expanded)
@@ -43,42 +56,42 @@ struct CaptureView: View {
     // MARK: Input row
 
     private var inputRow: some View {
-        HStack(spacing: Spacing.sm + Spacing.xxs) {
-            if let icon {
-                Image(nsImage: icon)
-                    .renderingMode(.template)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: Self.iconSize.width, height: Self.iconSize.height)
-                    .foregroundStyle(.primary)
-                    // Decorative identity: VoiceOver lands on the input instead.
-                    .accessibilityHidden(true)
-            }
-            TextField("Add a pmdr note…", text: $state.text)
-                .textFieldStyle(.plain)
-                .font(CaptureFont.input)
-                .focused($isFieldFocused)
-                .onSubmit(state.submit)
+        HStack(spacing: Spacing.md) {
+            CapturePhaseRing(model: model)
+            TextField(
+                "Note",
+                text: $state.text,
+                prompt: Text("Anything on your mind…").foregroundColor(CaptureColor.placeholder)
+            )
+            .textFieldStyle(.plain)
+            .font(CaptureFont.input)
+            .foregroundStyle(Bezel.ink)
+            .tint(Bezel.amber)
+            .focused($isFieldFocused)
+            .onSubmit(state.submit)
             historyToggle
         }
-        .padding(.horizontal, Spacing.md)
+        .padding(.horizontal, Spacing.lg)
         .frame(height: CapturePanelLayout.rowHeight)
+    }
+
+    private var disclosureColor: Color {
+        if hoveringHistory || state.isHistoryExpanded { return CaptureColor.active }
+        return state.notes?.isEmpty == true ? CaptureColor.hint : CaptureColor.placeholder
     }
 
     private var historyToggle: some View {
         Button(action: state.toggleHistory) {
-            HStack(spacing: Spacing.xs) {
-                Text(state.historyTitle)
-                    .contentTransition(.numericText())
-                Image(systemName: "chevron.down")
-                    .imageScale(.small)
-                    .rotationEffect(.degrees(state.isHistoryExpanded ? 180 : 0))
-            }
-            .font(CaptureFont.control)
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
+            Text(state.historyTitle)
+                .font(CaptureFont.control)
+                .foregroundStyle(disclosureColor)
+                .fixedSize()
+                .frame(minHeight: 32)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hoveringHistory = $0 }
+        .animation(Motion.hover, value: hoveringHistory)
         // ⌘/ rather than a bare key: the field has focus the whole time, so
         // any unmodified key belongs to the note being typed.
         .keyboardShortcut("/", modifiers: .command)
@@ -86,8 +99,6 @@ struct CaptureView: View {
         .help(state.isHistoryExpanded ? "Hide today's notes (⌘/)" : "Show today's notes (⌘/)")
         .accessibilityLabel(state.historyAccessibilityLabel)
         .accessibilityValue(state.isHistoryExpanded ? "expanded" : "collapsed")
-        .animation(Motion.unlessReduced(Motion.snappy, reduceMotion), value: state.isHistoryExpanded)
-        .animation(Motion.snappy, value: state.historyTitle)
     }
 
     // MARK: History
@@ -95,7 +106,7 @@ struct CaptureView: View {
     private var historyContainer: some View {
         VStack(spacing: 0) {
             Rectangle()
-                .fill(.separator)
+                .fill(CaptureColor.divider)
                 .frame(height: CapturePanelLayout.dividerHeight)
             ScrollView(.vertical) {
                 historyRows
@@ -117,33 +128,36 @@ struct CaptureView: View {
     }
 
     private var historyRows: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // A shared time column grows to fit localized times such as "11:32 PM".
+        Grid(alignment: .leading, horizontalSpacing: Spacing.md, verticalSpacing: 10) {
             if let placeholder = state.historyPlaceholder {
                 Text(placeholder)
-                    .font(CaptureFont.placeholder)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Spacing.md)
-                    .padding(.vertical, Spacing.sm - 1)
+                    .font(CaptureFont.control)
+                    .foregroundStyle(CaptureColor.placeholder)
             }
             ForEach(state.rows) { row in
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.sm + Spacing.xxs) {
+                GridRow(alignment: .firstTextBaseline) {
                     Text(row.time)
-                        .font(CaptureFont.noteTime)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 58, alignment: .leading)
+                        .font(CaptureFont.control)
+                        .foregroundStyle(CaptureColor.time)
+                        .fixedSize()
+                        .frame(minWidth: 40, alignment: .leading)
                     Text(row.text)
                         .font(CaptureFont.note)
+                        .foregroundStyle(CaptureColor.note)
                         .lineLimit(6)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
                 }
-                .padding(.horizontal, Spacing.md)
-                .padding(.vertical, Spacing.sm - 1)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(row.accessibilityLabel)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, Spacing.lg + 14 + Spacing.md)
+        .padding(.trailing, Spacing.lg)
+        .padding(.top, Spacing.md)
+        .padding(.bottom, 15)
     }
 
     /// Invisible copy of the rows at their natural height, so the state knows
@@ -177,6 +191,27 @@ struct CaptureView: View {
                 state.historyCollapseDidFinish()
             }
         }
+    }
+}
+
+/// Keep per-second countdown observation local to the mark.
+private struct CapturePhaseRing: View {
+    let model: AppModel
+
+    var body: some View {
+        let phase = BezelPhase(model: model)
+        ZStack {
+            Circle().stroke(CaptureColor.track, lineWidth: 1.5)
+            if !model.isIdle {
+                Circle()
+                    .trim(from: 0, to: 1 - model.progress)
+                    .stroke(phase.accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .frame(width: 11, height: 11)
+        .frame(width: 14, height: 14)
+        .accessibilityHidden(true)
     }
 }
 
