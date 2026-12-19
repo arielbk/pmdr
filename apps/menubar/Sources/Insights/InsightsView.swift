@@ -16,23 +16,29 @@ struct InsightsView: View {
     static let titlebarHeight: CGFloat = 52
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                toolbar
-                WeeklyChartCard(model: model, colorFor: colorFor, initialHover: hoveredWeek)
-                if let weekly = model.weekly, !weekly.projects.isEmpty {
-                    ProjectTrendsCard(projects: weekly.projects, colorFor: colorFor)
-                        .transition(.opacity)
+        // The title band and the range controls stay put; only the cards
+        // scroll, so nothing slides under the transparent titlebar.
+        VStack(spacing: 0) {
+            title
+            toolbar
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 18)
+            ScrollView {
+                VStack(spacing: 18) {
+                    WeeklyChartCard(model: model, colorFor: colorFor, initialHover: hoveredWeek)
+                    if let weekly = model.weekly, !weekly.projects.isEmpty {
+                        ProjectTrendsCard(projects: weekly.projects, colorFor: colorFor)
+                            .transition(.opacity)
+                    }
+                    agentHint
                 }
-                agentHint
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, Self.titlebarHeight + 18)
-            .padding(.bottom, 20)
+            .scrollIndicators(.automatic)
         }
-        .scrollIndicators(.automatic)
         .background(WindowPalette.ground)
-        .overlay(alignment: .top) { title }
         .ignoresSafeArea(edges: .top)
         .frame(minWidth: 680, minHeight: 480)
         .environment(\.colorScheme, .dark)
