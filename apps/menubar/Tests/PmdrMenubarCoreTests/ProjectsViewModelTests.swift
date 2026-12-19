@@ -175,6 +175,107 @@ final class ProjectsViewModelTests: XCTestCase {
         XCTAssertEqual(calls.filter { $0 == .archive("Alpha") || $0 == .unarchive("Alpha") }, [.archive("Alpha")])
     }
 
+    func test_setColor_appliesOptimistically_callsCLI_andRefreshes() async {
+        let client = StubProjects([project("Alpha")])
+        let gate = ProjectsGate()
+        await client.hold(gate)
+        var published: [[ProjectRecord]] = []
+        let model = ProjectsViewModel(client: client) { published.append($0) }
+        await model.refresh()
+
+        let task = Task { await model.setColor(.sage, for: "Alpha") }
+        while !model.isBusy("Alpha") { await Task.yield() }
+        XCTAssertEqual(model.projects[0].color, "sage", "applied before the CLI returns")
+        await gate.open()
+        await task.value
+
+        XCTAssertEqual(model.projects[0].color, "sage")
+        XCTAssertEqual(published.last?.first?.color, "sage")
+        let calls = await client.calls
+        XCTAssertEqual(calls, [.list(includeArchived: true), .color("Alpha", "sage"), .list(includeArchived: true)])
+    }
+
+    func test_setColor_nil_clears() async {
+        let client = StubProjects([project("Alpha", color: "rose")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        await model.setColor(nil, for: "Alpha")
+
+        XCTAssertNil(model.projects[0].color)
+        let calls = await client.calls
+        XCTAssertTrue(calls.contains(.color("Alpha", nil)))
+    }
+
+    func test_setColor_failure_surfacesError_andRestoresTruth() async {
+        let client = StubProjects([project("Alpha", color: "rose")])
+        await client.fail(.nonZeroExit(code: 1, stderr: "nope"))
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        await model.setColor(.teal, for: "Alpha")
+
+        XCTAssertEqual(model.errorMessage, "nope")
+        XCTAssertEqual(model.projects[0].color, "rose")
+        XCTAssertFalse(model.isBusy("Alpha"))
+    }
+
+    func test_rename_and_archive_keep_the_colour_optimistically() async {
+        let client = StubProjects([project("Alpha", color: "violet")])
+        let gate = ProjectsGate()
+        await client.hold(gate)
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        let task = Task { await model.toggleArchived(model.projects[0]) }
+        while !model.isBusy("Alpha") { await Task.yield() }
+        XCTAssertEqual(model.projects[0].color, "violet")
+        await gate.open()
+        await task.value
+    }
+
+    func test_refresh_loadsThisMonthsFocusPerProject() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 8, day: 12, hour: 12)))
+        let ranges = MonthRanges()
+        let model = ProjectsViewModel(
+            client: StubProjects([project("Alpha"), project("Beta")]),
+            loadLog: { range in
+                await ranges.record(range)
+                return LogResult(
+                    from: range.from,
+                    to: range.to,
+                    days: [
+                        LogDay(date: "2026-08-03", groups: [LogGroup(project: "Alpha", pomodoros: 4, totalMs: 5_400_000)], total: LogTotal(pomodoros: 4, totalMs: 5_400_000)),
+                        LogDay(date: "2026-08-04", groups: [LogGroup(project: "Alpha", pomodoros: 4, totalMs: 9_000_000)], total: LogTotal(pomodoros: 4, totalMs: 9_000_000)),
+                    ],
+                    total: LogTotal(pomodoros: 8, totalMs: 14_400_000)
+                )
+            },
+            now: { now },
+            calendar: calendar
+        )
+
+        await model.refresh()
+
+        let requested = await ranges.ranges
+        XCTAssertEqual(requested, [InsightsDateRange(from: "2026-08-01", to: "2026-08-12")])
+        XCTAssertEqual(model.monthHours(for: "Alpha"), 4)
+        XCTAssertEqual(model.monthHours(for: "Beta"), 0)
+        XCTAssertEqual(model.monthSummary(for: "Alpha"), "4h this month")
+    }
+
+    func test_monthFocusFailure_isQuiet() async {
+        let model = ProjectsViewModel(
+            client: StubProjects([project("Alpha")]),
+            loadLog: { _ in throw PmdrClientError.binaryNotFound }
+        )
+        await model.refresh()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.monthHours(for: "Alpha"), 0)
+    }
+
     func test_addProject_createsOnly_clearsField_andRefreshes() async {
         let client = StubProjects([project("Alpha")])
         var published: [[ProjectRecord]] = []
@@ -245,8 +346,13 @@ final class ProjectsViewModelTests: XCTestCase {
 
 // MARK: - Test doubles
 
-private func project(_ name: String, archived: Bool = false) -> ProjectRecord {
-    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00.000Z")
+private func project(_ name: String, archived: Bool = false, color: String? = nil) -> ProjectRecord {
+    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00.000Z", color: color)
+}
+
+private actor MonthRanges {
+    private(set) var ranges: [InsightsDateRange] = []
+    func record(_ range: InsightsDateRange) { ranges.append(range) }
 }
 
 private actor ProjectsGate {
@@ -273,6 +379,7 @@ private actor StubProjects: ProjectManaging {
         case rename(String, String)
         case archive(String)
         case unarchive(String)
+        case color(String, String?)
     }
 
     private(set) var calls: [Call] = []
@@ -302,19 +409,25 @@ private actor StubProjects: ProjectManaging {
     func renameProject(_ oldName: String, to newName: String) async throws {
         calls.append(.rename(oldName, newName))
         try await mutation()
-        update(oldName) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt) }
+        update(oldName) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt, color: $0.color) }
     }
 
     func archiveProject(_ name: String) async throws {
         calls.append(.archive(name))
         try await mutation()
-        update(name) { ProjectRecord(name: $0.name, archived: true, createdAt: $0.createdAt) }
+        update(name) { ProjectRecord(name: $0.name, archived: true, createdAt: $0.createdAt, color: $0.color) }
     }
 
     func unarchiveProject(_ name: String) async throws {
         calls.append(.unarchive(name))
         try await mutation()
-        update(name) { ProjectRecord(name: $0.name, archived: false, createdAt: $0.createdAt) }
+        update(name) { ProjectRecord(name: $0.name, archived: false, createdAt: $0.createdAt, color: $0.color) }
+    }
+
+    func setProjectColor(_ name: String, to color: String?) async throws {
+        calls.append(.color(name, color))
+        try await mutation()
+        update(name) { ProjectRecord(name: $0.name, archived: $0.archived, createdAt: $0.createdAt, color: color) }
     }
 
     private func mutation() async throws {

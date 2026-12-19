@@ -77,6 +77,34 @@ final class PmdrClientDecodingTests: XCTestCase {
         ])
     }
 
+    func test_decodes_project_colour_when_present_null_or_missing() throws {
+        let json = Data(#"""
+        {"projects":[{"name":"a","archived":false,"createdAt":"t","color":"sage"},{"name":"b","archived":false,"createdAt":"t","color":null},{"name":"c","archived":false,"createdAt":"t"}]}
+        """#.utf8)
+        XCTAssertEqual(try PmdrClient.decodeProjects(from: json).map(\.color), ["sage", nil, nil])
+    }
+
+    func test_decodes_status_project_colour() throws {
+        let json = Data(#"""
+        {"state":"running","remainingMs":1500000,"endsAt":1700001500000,"duration":1500000,"startedAt":1700000000000,"phase":"focus","completedFocusBlocks":0,"project":"deepwork","projectColor":"amber"}
+        """#.utf8)
+        guard case .running(let active) = try PmdrClient.decodeStatus(from: json) else {
+            return XCTFail("expected running")
+        }
+        XCTAssertEqual(active.projectColor, "amber")
+    }
+
+    func test_project_colour_arguments() {
+        XCTAssertEqual(
+            PmdrClient.projectColorArguments("pmdr", color: "sage"),
+            ["project", "color", "pmdr", "sage"]
+        )
+        XCTAssertEqual(
+            PmdrClient.projectColorArguments("pmdr", color: nil),
+            ["project", "color", "pmdr", "--none"]
+        )
+    }
+
     func test_decodes_today_notes_in_payload_order() throws {
         let json = Data(#"""
         {"groups":[],"total":{"pomodoros":0,"totalMs":0},"notes":[{"text":"first","at":1700000000000,"sessionId":"s1","project":"deepwork","phase":"focus"},{"text":"second","at":1700000060000,"sessionId":"","project":"","phase":""}]}

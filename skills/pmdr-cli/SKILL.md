@@ -25,9 +25,10 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 | `status` | Current timer state | `pmdr status --json` |
 | `log` | Completions + notes over a date range | `pmdr log [--from YYYY-MM-DD] [--to YYYY-MM-DD] --json [--project NAME]` |
 | `today` | Alias for today's range | `pmdr today --json [--project NAME]` |
-| `project add NAME` | Create project | `pmdr project add "Work"` |
+| `project add NAME` | Create project | `pmdr project add "Work" [--color amber]` |
 | `project list` | List projects | `pmdr project list --json [--include-archived]` |
 | `project rename OLD NEW` | Rename | `pmdr project rename "old" "new"` |
+| `project color NAME ID` | Set colour (`amber`, `moon`, `sage`, `rose`, `violet`, `clay`, `teal`, `slate`) | `pmdr project color "Work" sage [--json]` / `--none` to clear |
 | `project archive NAME` | Archive | `pmdr project archive NAME` |
 | `project unarchive NAME` | Unarchive | `pmdr project unarchive NAME` |
 
@@ -122,7 +123,7 @@ present with an empty `groups` array but populated `notes` means notes only.
 }
 
 // pmdr project list --json
-{ "projects": [{ "name": "Work", "archived": false }] }
+{ "projects": [{ "name": "Work", "archived": false, "createdAt": "…", "color": "sage" }] }
 ```
 
 Without `--json`, `log` and `today` print one block per day under an unconditional

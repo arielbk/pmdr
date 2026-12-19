@@ -8,6 +8,7 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createStateModule } from "../state.js";
+import { createProjectsModule } from "../projects.js";
 import { getStatus } from "./status.js";
 
 const DEFAULT_PORT = 7777;
@@ -248,9 +249,12 @@ const STATUS_PAGE_HTML = `<!doctype html>
 </body>
 </html>`;
 
+type ProjectLookup = Pick<ReturnType<typeof createProjectsModule>, "findProject">;
+
 export function createStatusRequestHandler(options: {
   store: Store;
   now: () => number;
+  projects?: ProjectLookup;
 }) {
   return (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -261,7 +265,7 @@ export function createStatusRequestHandler(options: {
     }
 
     if (req.method === "GET" && url.pathname === "/api/status") {
-      sendJson(res, getStatus({ store: options.store, now: options.now() }));
+      sendJson(res, getStatus({ store: options.store, projects: options.projects, now: options.now() }));
       return;
     }
 
@@ -274,12 +278,14 @@ export async function startStatusServer(options: {
   port: number;
   host?: string;
   now?: () => number;
+  projects?: ProjectLookup;
 }): Promise<StartedStatusServer> {
   const host = options.host ?? DEFAULT_HOST;
   const server = createServer(
     createStatusRequestHandler({
       store: options.store,
       now: options.now ?? Date.now,
+      projects: options.projects,
     }),
   );
 
@@ -333,7 +339,12 @@ export default defineCommand({
   async run({ args }) {
     const port = parsePort(args.port);
     const store = createStateModule(STATE_DIR);
-    const server = await startStatusServer({ store, port, host: DEFAULT_HOST });
+    const server = await startStatusServer({
+      store,
+      port,
+      host: DEFAULT_HOST,
+      projects: createProjectsModule(STATE_DIR),
+    });
 
     console.log(`pmdr status server listening at ${server.url}`);
 

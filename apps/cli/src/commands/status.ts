@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createStateModule, deriveState } from "../state.js";
 import { createConfigModule } from "../config.js";
+import { createProjectsModule } from "../projects.js";
 
 const STATE_DIR = join(homedir(), ".local", "state", "pmdr");
 
@@ -20,12 +21,16 @@ export type StatusResult =
       todayFocusBlocks: number;
       longBreakEvery: number;
       project?: string;
+      /** Palette id of `project`, when the project has a colour. */
+      projectColor?: string;
     };
 
 export function getStatus(opts: {
   store: ReturnType<typeof createStateModule>;
   now: number;
   config?: Pick<ReturnType<typeof createConfigModule>, "readEffectiveConfig">;
+  /** Looks up the current project's colour; omitted → no `projectColor`. */
+  projects?: Pick<ReturnType<typeof createProjectsModule>, "findProject">;
 }): StatusResult {
   const { store, now } = opts;
   const config = opts.config ?? createConfigModule();
@@ -54,7 +59,11 @@ export function getStatus(opts: {
     longBreakEvery,
   } as const;
 
-  return file!.project ? { ...base, project: file!.project } : base;
+  if (!file!.project) return base;
+  const color = opts.projects?.findProject(file!.project)?.color;
+  return color
+    ? { ...base, project: file!.project, projectColor: color }
+    : { ...base, project: file!.project };
 }
 
 function formatRemaining(ms: number): string {
@@ -90,7 +99,8 @@ export default defineCommand({
   run({ args }) {
     const store = createStateModule(STATE_DIR);
     const now = Date.now();
-    const result = getStatus({ store, now });
+    const projects = createProjectsModule(STATE_DIR);
+    const result = getStatus({ store, projects, now });
 
     if (args.json) {
       console.log(JSON.stringify(result));

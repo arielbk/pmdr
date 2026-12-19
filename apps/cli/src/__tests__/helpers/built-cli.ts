@@ -21,7 +21,13 @@ const LOCK_TIMEOUT_MS = 120_000;
  * directory (atomic `mkdir`), and whoever loses the race waits for the winner
  * rather than starting a second, destructive build.
  */
+export const BUILT_ONCE_ENV = "PMDR_TEST_CLI_BUILT";
+
 export function ensureCliBuilt(): string {
+  // Vitest's global setup already built it for this run.
+  if (process.env[BUILT_ONCE_ENV] === "1" && existsSync(CLI_DIST)) {
+    return CLI_DIST;
+  }
   if (acquireLock()) {
     try {
       execFileSync("pnpm", ["--filter", "@arielbk/pmdr", "build"], {

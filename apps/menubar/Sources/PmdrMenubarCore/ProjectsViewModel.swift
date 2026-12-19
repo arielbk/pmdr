@@ -8,6 +8,7 @@ public protocol ProjectManaging: Sendable {
     func renameProject(_ oldName: String, to newName: String) async throws
     func archiveProject(_ name: String) async throws
     func unarchiveProject(_ name: String) async throws
+    func setProjectColor(_ name: String, to color: String?) async throws
 }
 
 extension PmdrClient: ProjectManaging {}
@@ -41,15 +42,30 @@ public final class ProjectsViewModel {
     public var newProjectName = ""
     public private(set) var isAdding = false
 
+    /// This calendar month's focus per project name, for the detail pane's
+    /// "Xh this month" line. Empty until loaded (or when no loader is given).
+    public private(set) var monthFocusMs: [String: Int] = [:]
+
     @ObservationIgnored private let client: ProjectManaging
     @ObservationIgnored private let onProjectsChanged: @MainActor ([ProjectRecord]) -> Void
+    @ObservationIgnored private let loadLog: InsightsViewModel.LogLoader?
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
 
+    /// - Parameter loadLog: `pmdr log --json` for a range (production:
+    ///   `PmdrClient.log(from:to:)`); nil skips the month totals.
     public init(
         client: ProjectManaging,
+        loadLog: InsightsViewModel.LogLoader? = nil,
+        now: @escaping () -> Date = Date.init,
+        calendar: Calendar = .current,
         onProjectsChanged: @escaping @MainActor ([ProjectRecord]) -> Void = { _ in }
     ) {
         self.client = client
+        self.loadLog = loadLog
+        self.now = now
+        self.calendar = calendar
         self.onProjectsChanged = onProjectsChanged
     }
 
@@ -84,6 +100,15 @@ public final class ProjectsViewModel {
         project.archived ? "Unarchive" : "Archive"
     }
 
+    public func monthHours(for project: String) -> Double {
+        Double(monthFocusMs[project] ?? 0) / 3_600_000
+    }
+
+    /// "4h this month", "1.5h this month".
+    public func monthSummary(for project: String) -> String {
+        "\(InsightsViewModel.hours(monthHours(for: project))) this month"
+    }
+
     // MARK: - Loading
 
     public func refresh() async {
@@ -97,12 +122,29 @@ public final class ProjectsViewModel {
             hasLoaded = true
             isLoading = false
             onProjectsChanged(fetched)
+            await refreshMonthFocus(generation: generation)
         } catch {
             guard generation == refreshGeneration else { return }
             isLoading = false
             hasLoaded = true
             errorMessage = "Couldn’t load projects: \(ClientFailure(error).message)"
         }
+    }
+
+    /// Best effort: a failure leaves the previous totals and shows no banner,
+    /// since the line is secondary to managing projects.
+    private func refreshMonthFocus(generation: UInt64) async {
+        guard let loadLog else { return }
+        let today = now()
+        guard let monthStart = calendar.dateInterval(of: .month, for: today)?.start else { return }
+        let formatter = WeeklyInsights.dayFormatter(calendar)
+        let range = InsightsDateRange(from: formatter.string(from: monthStart), to: formatter.string(from: today))
+        guard let log = try? await loadLog(range), generation == refreshGeneration else { return }
+        var totals: [String: Int] = [:]
+        for group in log.days.flatMap(\.groups) {
+            totals[group.project, default: 0] += group.totalMs
+        }
+        monthFocusMs = totals
     }
 
     public func dismissError() {
@@ -136,7 +178,7 @@ public final class ProjectsViewModel {
             return
         }
         errorMessage = nil
-        replaceLocally(original) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt) }
+        replaceLocally(original) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt, color: $0.color) }
         await mutate(newName) { try await $0.renameProject(original, to: newName) }
     }
 
@@ -146,7 +188,7 @@ public final class ProjectsViewModel {
         guard !isBusy(project.name) else { return }
         errorMessage = nil
         let archive = !project.archived
-        replaceLocally(project.name) { ProjectRecord(name: $0.name, archived: archive, createdAt: $0.createdAt) }
+        replaceLocally(project.name) { ProjectRecord(name: $0.name, archived: archive, createdAt: $0.createdAt, color: $0.color) }
         await mutate(project.name) { client in
             if archive {
                 try await client.archiveProject(project.name)
@@ -154,6 +196,21 @@ public final class ProjectsViewModel {
                 try await client.unarchiveProject(project.name)
             }
         }
+    }
+
+    // MARK: - Colour
+
+    /// Picks a swatch; nil clears the stored colour (the project then draws in
+    /// its fallback colour). Applies optimistically like rename/archive.
+    public func setColor(_ color: ProjectColorID?, for project: String) async {
+        guard !isBusy(project) else { return }
+        guard let current = projects.first(where: { $0.name == project }) else { return }
+        guard current.color != color?.rawValue else { return }
+        errorMessage = nil
+        replaceLocally(project) {
+            ProjectRecord(name: $0.name, archived: $0.archived, createdAt: $0.createdAt, color: color?.rawValue)
+        }
+        await mutate(project) { try await $0.setProjectColor(project, to: color?.rawValue) }
     }
 
     // MARK: - Add
