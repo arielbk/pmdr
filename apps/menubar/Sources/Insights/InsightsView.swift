@@ -52,19 +52,13 @@ struct InsightsView: View {
 
     private var toolbar: some View {
         HStack {
-            Picker("Range", selection: $model.weekRange) {
-                ForEach(InsightsWeekRange.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            BezelSegmentedPicker(label: "Range", options: InsightsWeekRange.allCases,
+                                 title: \.rawValue, selection: $model.weekRange)
+                .fixedSize()
             Spacer()
-            Picker("Show", selection: $model.valueMode) {
-                ForEach(InsightsValueMode.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
+            BezelSegmentedPicker(label: "Show", options: InsightsValueMode.allCases,
+                                 title: \.rawValue, selection: $model.valueMode)
+                .fixedSize()
         }
     }
 
@@ -162,24 +156,43 @@ private struct WeeklyChartCard: View {
                 let count = CGFloat(weeks.count)
                 let columnWidth = max(0, (width - spacing * (count - 1)) / count)
                 ZStack(alignment: .topLeading) {
+                    // One highlight and one tooltip that glide between weeks,
+                    // rather than a fresh pair popping in for every column.
+                    if let hovered, hovered < weeks.count {
+                        highlight(columnWidth: columnWidth)
+                            .offset(x: CGFloat(hovered) * (columnWidth + spacing) - 6, y: -6)
+                            .transition(.opacity)
+                    }
                     HStack(alignment: .bottom, spacing: spacing) {
-                        ForEach(Array(weeks.enumerated()), id: \.element.id) { index, week in
-                            column(week, in: weekly, isHovered: hovered == index)
+                        ForEach(weeks) { week in
+                            column(week, in: weekly)
                         }
                     }
+                    .frame(height: barsHeight)
                     if let hovered, hovered < weeks.count, weeks[hovered].totalMs > 0 {
                         let minX = CGFloat(hovered) * (columnWidth + spacing)
                         tooltip(for: weeks[hovered], column: minX ... minX + columnWidth, width: width)
                     }
                 }
+                // The highlight bleeds 6pt past the bars; keep it from
+                // growing the stack (and stretching the columns with it).
+                .frame(width: width, height: barsHeight, alignment: .topLeading)
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
+                    let next: Int?
                     switch phase {
                     case .active(let location):
                         let pitch = columnWidth + spacing
-                        hovered = pitch > 0 ? min(weeks.count - 1, max(0, Int(location.x / pitch))) : nil
+                        next = pitch > 0 ? min(weeks.count - 1, max(0, Int(location.x / pitch))) : nil
                     case .ended:
-                        hovered = nil
+                        next = nil
+                    }
+                    guard next != hovered else { return }
+                    // Entering or leaving the chart fades; moving between
+                    // weeks glides (no movement under Reduce Motion).
+                    let moving = hovered != nil && next != nil
+                    withAnimation(moving ? Motion.unlessReduced(Motion.snappy, reduceMotion) : Motion.hover) {
+                        hovered = next
                     }
                 }
             }
@@ -209,7 +222,15 @@ private struct WeeklyChartCard: View {
         .accessibilityLabel("Focus by week")
     }
 
-    private func column(_ week: InsightsWeek, in weekly: WeeklyInsights, isHovered: Bool) -> some View {
+    /// Paper: 3pt corners with a 6pt outline of the same fill around the column.
+    private func highlight(columnWidth: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(WindowPalette.hoveredWeek)
+            .frame(width: columnWidth + 12, height: barsHeight + 12)
+            .allowsHitTesting(false)
+    }
+
+    private func column(_ week: InsightsWeek, in weekly: WeeklyInsights) -> some View {
         let heights = segmentHeights(week, in: weekly)
         return VStack(spacing: 2) {
             Spacer(minLength: 0)
@@ -221,14 +242,6 @@ private struct WeeklyChartCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(week.isCurrent ? 0.6 : 1)
-        .background {
-            if isHovered {
-                // Paper: 3pt corners with a 6pt outline of the same fill.
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(WindowPalette.hoveredWeek)
-                    .padding(-6)
-            }
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(week))
     }
@@ -256,7 +269,10 @@ private struct WeeklyChartCard: View {
             .frame(width: tooltipWidth)
             .offset(x: x, y: 1)
             .allowsHitTesting(false)
-            .transition(.opacity)
+            .transition(.asymmetric(
+                insertion: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)),
+                removal: .opacity
+            ))
     }
 
     private func accessibilityLabel(_ week: InsightsWeek) -> String {

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Palette for the Projects and Insights windows (Paper: Bezel · Windows,
@@ -19,6 +20,8 @@ enum WindowPalette {
     static let buttonBorder = Color(hex: 0x2E3036)
     static let linkUnderline = Color(hex: 0x3A3C42)
     static let hoveredWeek = Color(hex: 0x2C2D33)
+    /// Paper's selected segment: neutral, never the system accent.
+    static let selectedSegment = NSColor(srgbRed: 0x45 / 255, green: 0x46 / 255, blue: 0x4D / 255, alpha: 1)
     static let tooltip = Color(hex: 0x2E2F36)
     static let tooltipBorder = Color(hex: 0x3E3F46)
 
