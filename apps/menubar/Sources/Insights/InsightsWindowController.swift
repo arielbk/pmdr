@@ -12,16 +12,18 @@ final class InsightsWindowController: NSWindowController {
     init(
         loadLog: @escaping InsightsViewModel.LogLoader,
         now: @escaping () -> Date = Date.init,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        colorFor: @escaping (String) -> ProjectColorID = { ProjectColorID.resolved(stored: nil, projectName: $0) }
     ) {
         model = InsightsViewModel(loadLog: loadLog, now: now, calendar: calendar)
-        let hosting = NSHostingController(rootView: InsightsView(model: model))
+        let hosting = NSHostingController(rootView: InsightsView(model: model, colorFor: colorFor))
         hosting.sizingOptions = [.minSize]
         let window = NSWindow(contentViewController: hosting)
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.title = "Insights"
+        window.applyBezelChrome()
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 760, height: 660))
+        window.setContentSize(NSSize(width: 760, height: 656))
         window.restoreFrame(autosaveName: "pmdr.insights")
         super.init(window: window)
     }
@@ -31,10 +33,10 @@ final class InsightsWindowController: NSWindowController {
         fatalError("init(coder:) is not supported")
     }
 
-    /// Shows the window and fetches the current range. This is the only
-    /// load on open — the view doesn't load on appearance.
+    /// Shows the window and fetches the weekly range. This is the only load
+    /// on open — the view doesn't load on appearance.
     func show() {
         window?.presentFromAccessoryApp()
-        model.load()
+        model.loadWeekly()
     }
 }
