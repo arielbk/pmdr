@@ -10,16 +10,21 @@ final class ManageProjectsWindowController: NSWindowController {
 
     init(
         client: ProjectManaging,
+        loadLog: InsightsViewModel.LogLoader? = nil,
+        openInsights: @escaping () -> Void = {},
         onProjectsChanged: @escaping @MainActor ([ProjectRecord]) -> Void = { _ in }
     ) {
-        model = ProjectsViewModel(client: client, onProjectsChanged: onProjectsChanged)
-        let hosting = NSHostingController(rootView: ManageProjectsView(model: model))
+        model = ProjectsViewModel(client: client, loadLog: loadLog, onProjectsChanged: onProjectsChanged)
+        let hosting = NSHostingController(rootView: ManageProjectsView(model: model, openInsights: openInsights))
         hosting.sizingOptions = [.minSize]
         let window = NSWindow(contentViewController: hosting)
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.title = "Manage Projects"
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.title = "Projects"
+        window.applyBezelChrome()
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 440, height: 420))
+        window.setContentSize(NSSize(width: 560, height: 400))
+        // Matches ManageProjectsView's minimum, so the archive hint never wraps.
+        window.contentMinSize = NSSize(width: 560, height: 360)
         window.restoreFrame(autosaveName: "pmdr.manageProjects")
         super.init(window: window)
     }

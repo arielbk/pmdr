@@ -1,27 +1,25 @@
 import SwiftUI
 
-/// Capture-panel type styles and motion, layered on the shared tokens.
 enum CaptureFont {
-    /// The note being typed.
     static let input = Font.system(size: 15)
-    /// `Today · N` disclosure control.
-    static let control = Font.system(size: 12, weight: .medium).monospacedDigit()
-    /// A note in the history.
+    static let control = Font.system(size: 12).monospacedDigit()
     static let note = Font.system(size: 13)
-    /// A note's capture time.
-    static let noteTime = Font.system(size: 11).monospacedDigit()
-    /// "No notes yet" / "Notes unavailable".
-    static let placeholder = Font.system(size: 12)
+}
+
+enum CaptureColor {
+    static let divider = Color(hex: 0x35373F)
+    static let track = Color(hex: 0x4B4D55)
+    static let placeholder = Color(hex: 0xA1A3AB)
+    static let active = Color(hex: 0xC4C6CD)
+    static let hint = Color(hex: 0x91939D)
+    static let time = Color(hex: 0x91939D)
+    static let note = Color(hex: 0xC9CACD)
 }
 
 extension Motion {
-    /// History container growing/shrinking.
-    static let captureContainer = Animation.smooth(duration: 0.28)
-    /// History rows fading in once the container is moving.
-    static let captureContentIn = Animation.easeOut(duration: 0.18)
-    /// History rows leaving before the container shrinks — quicker than entry.
-    static let captureContentOut = Animation.easeOut(duration: 0.1)
-    /// Overlap: content starts this long after the container on open, and the
-    /// container starts this long after the content on close.
-    static let captureStagger: Double = 0.06
+    /// The top row stays pinned. Reveal rows just after the container starts moving.
+    static let captureContainer = Animation.smooth(duration: 0.21)
+    static let captureContentIn = Animation.easeOut(duration: 0.15)
+    static let captureContentOut = Animation.easeOut(duration: 0.09)
+    static let captureStagger: Double = 0.04
 }

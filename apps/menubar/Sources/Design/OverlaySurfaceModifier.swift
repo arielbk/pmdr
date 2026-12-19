@@ -70,3 +70,42 @@ extension View {
         modifier(OverlaySurfaceModifier(surface: surface))
     }
 }
+
+/// The Bezel glass shared by the popover's floating siblings (capture panel,
+/// floating timer): native popover blur under the Bezel tint, a soft double
+/// shadow and a top-lit hairline border.
+struct BezelGlassSurface<S: InsettableShape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .clipShape(shape)
+            .background {
+                ZStack {
+                    VisualEffectBackground(material: .popover, appearanceName: .darkAqua)
+                    BezelGlassTint()
+                }
+                .clipShape(shape)
+                .allowsHitTesting(false)
+                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                .shadow(color: .black.opacity(0.52), radius: 11, y: 5)
+            }
+            .overlay { shape.strokeBorder(BezelGlassBorder.gradient, lineWidth: 1).allowsHitTesting(false) }
+            .environment(\.colorScheme, .dark)
+    }
+}
+
+enum BezelGlassBorder {
+    // Floating surfaces sit above arbitrary desktop content, including dark editors.
+    static let gradient = LinearGradient(
+        colors: [Color.white.opacity(0.20), Color.white.opacity(0.13), Color.white.opacity(0.11)],
+        startPoint: .top, endPoint: .bottom
+    )
+}
+
+extension View {
+    /// Draws this view on the Bezel glass the popover uses.
+    func bezelGlassSurface<S: InsettableShape>(_ shape: S) -> some View {
+        modifier(BezelGlassSurface(shape: shape))
+    }
+}

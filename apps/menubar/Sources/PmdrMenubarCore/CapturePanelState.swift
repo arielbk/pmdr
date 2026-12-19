@@ -6,8 +6,8 @@ import Observation
 /// content (which draws it) and the panel shell (which sizes the window to it).
 public enum CapturePanelLayout {
     public static let width: CGFloat = 480
-    /// The input row: brand mark, text field, `Today · N` control.
-    public static let rowHeight: CGFloat = 46
+    /// The input row: phase ring, text field and disclosure.
+    public static let rowHeight: CGFloat = 48
     /// Hairline between the input row and the history.
     public static let dividerHeight: CGFloat = 1
     /// The history never grows past this; beyond it, the notes scroll.
@@ -85,11 +85,11 @@ public final class CapturePanelState {
 
     // MARK: Derived presentation
 
-    /// `Today · N` once the count is known; `Today · —` when it could not be
-    /// read, so the control never claims a count it does not have.
+    /// Only show the save hint on a known empty day. An unavailable count
+    /// should never imply that no notes have been captured.
     public var historyTitle: String {
-        guard let count = notes?.count else { return "Today · —" }
-        return "Today · \(count)"
+        guard let count = notes?.count else { return "— today" }
+        return count == 0 && !isHistoryExpanded ? "↵ to save" : "\(count) today"
     }
 
     /// An accessibility label replaces the visible title, so it carries the count.

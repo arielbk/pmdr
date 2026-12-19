@@ -53,6 +53,15 @@ public enum SettingsNumber: CaseIterable, Sendable {
     public func clamp(_ value: Int) -> Int {
         min(range.upperBound, max(range.lowerBound, value))
     }
+
+    /// Reject a whole mixed paste rather than turning "1.5" into 15.
+    /// A blank field is a temporary edit and never becomes a config value.
+    public func editingText(_ proposed: String, replacing previous: String) -> String {
+        if proposed.isEmpty { return "" }
+        guard proposed.utf8.allSatisfy({ (48...57).contains($0) }),
+              let value = Int(proposed) else { return previous }
+        return String(clamp(value))
+    }
 }
 
 /// The two end-of-phase sound keys.
@@ -315,6 +324,11 @@ public final class SettingsModel {
         guard values[sound] != name else { return }
         values[sound] = name
         flush()
+    }
+
+    /// Plays the sound currently chosen for `sound`, without changing it.
+    public func previewSound(for sound: SettingsSound) {
+        previewSound(values[sound])
     }
 
     public func setLaunchAtLogin(_ enabled: Bool) {

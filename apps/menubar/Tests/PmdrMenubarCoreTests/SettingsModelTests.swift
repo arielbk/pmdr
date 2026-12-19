@@ -82,6 +82,26 @@ private let shortcutA = HotkeyShortcut(keyCode: UInt32(kVK_ANSI_A), modifiers: U
 // MARK: - Values
 
 final class SettingsValuesTests: XCTestCase {
+    func test_number_edits_reject_non_digits_as_a_whole() {
+        for field in SettingsNumber.allCases {
+            for invalid in ["a", "3a", "1.5", "1,5", "1 2", "+2", "-2", "7 min", "2\n",
+                            "1e2", "🙂", String(repeating: "9", count: 100)] {
+                XCTAssertEqual(field.editingText(invalid, replacing: "4"), "4")
+                XCTAssertEqual(field.editingText(invalid, replacing: ""), "")
+            }
+        }
+    }
+
+    func test_number_edits_allow_temporary_clear_and_clamp_typed_or_pasted_values() {
+        for field in SettingsNumber.allCases {
+            XCTAssertEqual(field.editingText("", replacing: "4"), "")
+            XCTAssertEqual(field.editingText("12", replacing: ""), "12")
+            XCTAssertEqual(field.editingText("007", replacing: "4"), "7")
+            XCTAssertEqual(field.editingText("0", replacing: "4"), String(field.range.lowerBound))
+            XCTAssertEqual(field.editingText("999", replacing: "4"), String(field.range.upperBound))
+        }
+    }
+
     func test_numeric_writes_are_clamped_to_each_fields_range() {
         var values = SettingsValues(config: .defaults)
         values[.focusMinutes] = 0
@@ -286,6 +306,15 @@ final class SettingsModelTests: XCTestCase {
         await model.pendingWrites?.value
         XCTAssertEqual(writer.writes, [ConfigChangeRecord(key: "focusEndSound", value: "Hero")])
         XCTAssertEqual(sleeper.requested, [], "pickers don't debounce")
+    }
+
+    func test_previewing_a_sound_plays_the_current_choice_without_writing() async {
+        let model = makeModel()
+        model.load(config: PmdrConfig(breakEndSound: "Submarine"), launchAtLogin: false, shortcuts: .defaults)
+        model.previewSound(for: .breakEnd)
+        XCTAssertEqual(previewed, ["Submarine"])
+        await model.pendingWrites?.value
+        XCTAssertEqual(writer.writes, [])
     }
 
     func test_load_and_restore_defaults_never_preview_sounds() async {

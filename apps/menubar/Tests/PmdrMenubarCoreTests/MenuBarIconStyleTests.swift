@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import PmdrMenubarCore
 
@@ -12,27 +13,25 @@ final class MenuBarIconStyleTests: XCTestCase {
         )
     }
 
-    // MARK: - weight
-
-    func test_running_focus_is_filled() {
-        let style = MenuBarIconStyle(status: .running(active(phase: .focus)))
-        XCTAssertEqual(style.weight, .filled)
+    func test_idle_has_no_phase() {
+        XCTAssertNil(MenuBarIconStyle(status: .idle()).phase)
     }
 
-    func test_running_break_is_outline() {
-        let style = MenuBarIconStyle(status: .running(active(phase: .break)))
-        XCTAssertEqual(style.weight, .outline)
+    func test_pausing_preserves_the_phase() {
+        for phase in [Phase.focus, .break] {
+            XCTAssertEqual(MenuBarIconStyle(status: .running(active(phase: phase))).phase, phase)
+            XCTAssertEqual(MenuBarIconStyle(status: .paused(active(phase: phase))).phase, phase)
+        }
     }
 
-    func test_idle_is_outline() {
-        XCTAssertEqual(MenuBarIconStyle(status: .idle()).weight, .outline)
-    }
-
-    func test_pausing_preserves_the_phase_weight() {
-        // Pausing dims the mark but must not change which phase it depicts —
-        // otherwise pausing a focus block would look like slipping into a break.
-        XCTAssertEqual(MenuBarIconStyle(status: .paused(active(phase: .focus))).weight, .filled)
-        XCTAssertEqual(MenuBarIconStyle(status: .paused(active(phase: .break))).weight, .outline)
+    func test_menu_icons_are_monochrome_templates_at_menu_bar_size() {
+        for status in [Status.idle(), .running(active(phase: .focus)),
+                       .running(active(phase: .break)), .paused(active(phase: .focus))] {
+            let image = BrandIcon.templateImage(MenuBarIconStyle(status: status), remaining: 0.75)
+            XCTAssertTrue(image.isTemplate)
+            XCTAssertEqual(image.size, NSSize(width: 16, height: 16))
+            XCTAssertNotNil(image.tiffRepresentation)
+        }
     }
 
     // MARK: - isDimmed

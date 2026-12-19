@@ -39,13 +39,16 @@ targets:
           - "PmdrMenubarCore/**"
       - path: Resources/Assets.xcassets
         buildPhase: resources
+      - path: Resources/Fonts
+        buildPhase: resources
     dependencies:
       - target: PmdrMenubarCore
         embed: true
         codeSign: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.pmdr.menubar
+        PMDR_APP_ID: dev.pmdr.menubar
+        PRODUCT_BUNDLE_IDENTIFIER: "$(PMDR_APP_ID)"
         PRODUCT_NAME: pmdr
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "0.3.2"
@@ -60,10 +63,17 @@ targets:
     platform: macOS
     sources:
       - path: Tests/PmdrMenubarCoreTests
+      - path: Sources/AppRouting.swift
+      - path: Sources/Popover
+      - path: Sources/FloatingTimer
       - path: Sources/HotkeyManager.swift
       - path: Sources/FloatingTimerPanelController.swift
       - path: Sources/CapturePanel
+      - path: Sources/Settings
       - path: Sources/Design
+      - path: Sources/Insights
+      - path: Sources/ManageProjects
+      - path: Sources/WindowPresentation.swift
       - path: Sources/BrandIcon.swift
       - path: Sources/MainMenu.swift
     dependencies:

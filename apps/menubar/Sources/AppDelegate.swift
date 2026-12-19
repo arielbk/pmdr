@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
         let model = AppModel(
             commands: client,
             notifier: PhaseNotifier(presenter: presenter, soundPlayer: NSSoundPlayer()),
+            autoStartBreaks: { UserDefaults.standard.bool(forKey: "autoStartBreaks") },
             lastProjectReader: AppModel.lastProjectFileReader(
                 home: client.environment["HOME"] ?? NSHomeDirectory()
             )
@@ -91,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
             // nil means "count unavailable" — a failed CLI read must not be shown
             // as zero notes.
             notesProvider: { try? await client.todayNotes() }
-        ))
+        ), model: model)
     }
 
     /// A missing `pmdr` binary makes the app useless, so it gets a one-time
@@ -122,7 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
 
     private func showManageProjects() {
         if manageProjectsController == nil {
-            manageProjectsController = ManageProjectsWindowController(client: client) { [weak self] projects in
+            let client = self.client!
+            manageProjectsController = ManageProjectsWindowController(
+                client: client,
+                loadLog: { range in try await client.log(from: range.from, to: range.to) },
+                openInsights: { [weak self] in self?.open(.insights) }
+            ) { [weak self] projects in
                 self?.model.replaceProjects(projects)
             }
         }
@@ -132,9 +138,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     private func showInsights() {
         if insightsController == nil {
             let client = self.client!
-            insightsController = InsightsWindowController { range in
-                try await client.log(from: range.from, to: range.to)
-            }
+            let model = self.model!
+            insightsController = InsightsWindowController(
+                loadLog: { range in try await client.log(from: range.from, to: range.to) },
+                colorFor: { model.colorID(for: $0) }
+            )
         }
         insightsController?.show()
     }

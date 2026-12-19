@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Owns the menu-bar `NSStatusItem` and the SwiftUI popover it toggles.
 ///
-/// The button (tomato mark + monospaced `M:SS`) is driven by observing
+/// The button (Bezel ring + monospaced `M:SS`) is driven by observing
 /// `AppModel`; left click toggles a `.transient` `NSPopover` hosting
 /// `PopoverView`. Kept in AppKit so hotkeys can open/close the popover directly.
 @MainActor
@@ -14,11 +14,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let statusItem: NSStatusItem
     private let popover = NSPopover()
     private var observation: ObservationLoop?
-    private var renderedStyle: MenuBarIconStyle?
-    /// A transient popover closes on mouse-down outside it — including on our
-    /// own button — and the button's action then fires on mouse-up. Without
-    /// this, clicking the item to dismiss would immediately reopen it.
-    private var lastCloseAt: Date = .distantPast
+    // A status item's window can move independently of its button's frame.
+    // Keep its footprint stable until the arrow is no longer on screen.
+    private var openTitleWidth: CGFloat?
+    /// AppKit may dismiss a transient popover before delivering the same
+    /// mouse-down to our button. Ignore only that event, never a later click.
+    private var dismissingMouseDown: TimeInterval?
 
     /// Called each time the popover is about to show (e.g. to refresh caches).
     var onPopoverWillShow: (() -> Void)?
@@ -32,11 +33,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if let button = statusItem.button {
             button.target = self
             button.action = #selector(togglePopover(_:))
+            button.sendAction(on: .leftMouseDown)
             button.imagePosition = .imageLeading
         }
 
         popover.behavior = .transient
-        popover.animates = true
+        popover.appearance = NSAppearance(named: .darkAqua)
+        popover.hasFullSizeContent = true
+        popover.animates = false
         popover.delegate = self
         let host = NSHostingController(
             rootView: PopoverView(
@@ -60,8 +64,19 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Activate first so the popover's window can become key — needed for
         // typing in the New project field and for ⌘, / ⌘Q.
         NSApp.activate()
+        guard button.window != nil, button.bounds.width > 0 else { return }
+        openTitleWidth = button.attributedTitle.size().width
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        guard popover.isShown else {
+            releaseAnchor()
+            return
+        }
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    private func releaseAnchor() {
+        openTitleWidth = nil
+        render()
     }
 
     func closePopover() {
@@ -71,9 +86,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     @objc private func togglePopover(_ sender: Any?) {
         if popover.isShown {
             closePopover()
-        } else if Date().timeIntervalSince(lastCloseAt) > 0.25 {
-            showPopover()
+            return
         }
+        if let event = NSApp.currentEvent, event.type == .leftMouseDown,
+           event.timestamp == dismissingMouseDown { return }
+        showPopover()
     }
 
     /// Popover links close the popover before the window opens, so the
@@ -88,19 +105,22 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func render() {
         guard let button = statusItem.button else { return }
         let style = model.iconStyle
-        let title = model.title
-
-        if style != renderedStyle {
-            renderedStyle = style
-            button.image = BrandIcon.templateImage(style.weight)
-            button.setAccessibilityLabel(style.accessibilityLabel)
-            button.alphaValue = style.isDimmed ? BrandIcon.dimmedAlpha : 1
+        button.image = BrandIcon.templateImage(style, remaining: 1 - model.progress)
+        button.setAccessibilityLabel(style.accessibilityLabel)
+        let title = BrandIcon.menuBarTitle(model.title, dimmed: style.isDimmed)
+        // The large dial already shows the time. If a new countdown would
+        // need extra space, keep the icon centered until the popover closes.
+        let fits = openTitleWidth.map { title.size().width <= $0 } ?? true
+        // AppKit adds its own menu-bar padding. Copying button.bounds.width
+        // into length would add it twice and shift the icon on mouse-down.
+        // Set the content width before opening and freeze it while visible.
+        if openTitleWidth == nil {
+            let width = title.length == 0 ? NSStatusItem.variableLength
+                : ceil(title.size().width) + BrandIcon.menuBarSize.width + 5
+            if statusItem.length != width { statusItem.length = width }
         }
-        if button.image == nil, title.isEmpty {
-            button.title = "pmdr"
-        } else {
-            button.attributedTitle = BrandIcon.menuBarTitle(title)
-        }
+        button.imagePosition = fits && title.length > 0 ? .imageLeading : .imageOnly
+        button.attributedTitle = fits ? title : NSAttributedString(string: "")
     }
 
     // MARK: NSPopoverDelegate
@@ -112,8 +132,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
-        lastCloseAt = Date()
+        let event = NSApp.currentEvent
+        dismissingMouseDown = event?.type == .leftMouseDown ? event?.timestamp : nil
         statusItem.button?.highlight(false)
+        releaseAnchor()
         Task { await model.setPopoverOpen(false) }
     }
 }

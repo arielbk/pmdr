@@ -9,6 +9,13 @@ import PmdrMenubarCore
 final class FloatingTimerPanelControllerTests: XCTestCase {
     private var hideActions: [() -> Void] = []
 
+    /// Screen origin of the puck including its own shadow padding. The clear
+    /// room for expansion to the left is not part of the stored position.
+    private func puckOrigin(_ controller: FloatingTimerPanelController) -> NSPoint? {
+        guard let frame = controller.panel?.frame else { return nil }
+        return NSPoint(x: frame.midX - 68, y: frame.minY)
+    }
+
     private func makeController(
         positionStore: FloatingTimerPosition? = nil,
         screenProvider: (() -> NSScreen?)? = nil
@@ -48,7 +55,7 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
 
         controller.show()
 
-        XCTAssertEqual(controller.panel?.frame.origin, NSPoint(x: 123, y: 456))
+        XCTAssertEqual(puckOrigin(controller), NSPoint(x: 123, y: 456))
     }
 
     func testHideRecordsCurrentPositionForPanelDisplay() {
@@ -56,7 +63,7 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
         let store = FloatingTimerPosition(defaults: makeDefaults())
         let controller = makeController(positionStore: store, screenProvider: { screen })
         controller.show()
-        controller.panel?.setFrameOrigin(NSPoint(x: 333, y: 444))
+        controller.panel?.setFrameOrigin(NSPoint(x: 333 - 192, y: 444))
 
         controller.hide()
 
@@ -73,13 +80,13 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
         let controller = makeController(positionStore: store, screenProvider: { activeScreen })
 
         controller.show()
-        XCTAssertEqual(controller.panel?.frame.origin, NSPoint(x: 111, y: 222))
+        XCTAssertEqual(puckOrigin(controller), NSPoint(x: 111, y: 222))
 
         controller.hide()
         activeScreen = right
         controller.show()
 
-        XCTAssertEqual(controller.panel?.frame.origin, NSPoint(x: 1555, y: 777))
+        XCTAssertEqual(puckOrigin(controller), NSPoint(x: 1555, y: 777))
     }
 
     func testShowFallsBackToDefaultPositionForActiveDisplayWithoutSavedPosition() {
@@ -91,8 +98,8 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
 
         controller.show()
 
-        let expected = store.defaultPosition(for: right, windowSize: FloatingTimerPanelController.defaultPanelSize)
-        XCTAssertEqual(controller.panel?.frame.origin, expected)
+        let expected = store.defaultPosition(for: right, windowSize: NSSize(width: 136, height: 136))
+        XCTAssertEqual(puckOrigin(controller), expected)
     }
 
     /// The SwiftUI close button calls the `hide` it was handed, which must
@@ -102,7 +109,7 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
         let store = FloatingTimerPosition(defaults: makeDefaults())
         let controller = makeController(positionStore: store, screenProvider: { screen })
         controller.show()
-        controller.panel?.setFrameOrigin(NSPoint(x: 222, y: 333))
+        controller.panel?.setFrameOrigin(NSPoint(x: 222 - 192, y: 333))
 
         XCTAssertEqual(hideActions.count, 1)
         hideActions.first?()
@@ -134,7 +141,7 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
         XCTAssertTrue(panel.isMovableByWindowBackground)
         XCTAssertFalse(panel.isOpaque)
         XCTAssertEqual(panel.backgroundColor, .clear)
-        // SwiftUI's `.overlaySurface()` draws the shadow; the window server must not.
+        // SwiftUI draws the shadow; the window server must not.
         XCTAssertFalse(panel.hasShadow)
         XCTAssertFalse(panel.canBecomeKey, "the timer must not steal typing from other apps")
         XCTAssertEqual(
@@ -166,8 +173,9 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
 
     // MARK: Hover
 
-    func testHoverIsTrackedOverTheVisibleSurfaceOnly() {
-        let controller = makeController()
+    func testHoverIsTrackedOverTheVisibleSurfaceOnly() async {
+        let screen = TestScreen(displayID: 100, frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+        let controller = makeController(screenProvider: { screen })
         controller.show()
 
         guard let host = controller.panel?.contentView as? FloatingTimerHostingView,
@@ -176,17 +184,68 @@ final class FloatingTimerPanelControllerTests: XCTestCase {
             XCTFail("Expected the hosting view to track hover")
             return
         }
-        XCTAssertEqual(
-            area.rect,
-            OverlaySurface.standard.surfaceFrame(forVisualSize: FloatingTimerPanelController.visualSize)
-        )
+        let expanded = OverlaySurface.standard.surfaceFrame(forVisualSize: NSSize(width: 288, height: 96))
+        let puck = NSRect(x: expanded.maxX - 96, y: expanded.minY, width: 96, height: 96)
+        XCTAssertEqual(area.rect, puck)
         XCTAssertTrue(area.options.contains(.activeAlways), "the panel is never key; hover must still track")
         XCTAssertTrue(host.acceptsFirstMouse(for: nil))
 
         host.onHoverChange?(true)
         XCTAssertTrue(controller.state.isHovered)
+        await settleObservation()
+        XCTAssertEqual(host.hoverArea?.rect, expanded)
+        controller.state.beginAddingProject()
         host.onHoverChange?(false)
         XCTAssertFalse(controller.state.isHovered)
+        await settleObservation()
+        XCTAssertEqual(host.hoverArea?.rect, expanded)
+        controller.state.cancelAddingProject()
+        await settleObservation()
+        XCTAssertEqual(host.hoverArea?.rect, puck)
+    }
+
+    func testPuckStaysAnchoredAcrossHoverAndChangesDirectionDuringDrag() async throws {
+        let screen = TestScreen(displayID: 101, frame: NSRect(x: -1440, y: 0, width: 1440, height: 900))
+        let store = FloatingTimerPosition(defaults: makeDefaults())
+        store.record(NSPoint(x: -1200, y: 300), for: screen)
+        let controller = makeController(positionStore: store, screenProvider: { screen })
+        controller.show()
+        let panel = try XCTUnwrap(controller.panel)
+        let host = try XCTUnwrap(panel.contentView as? FloatingTimerHostingView)
+        let puck = host.hoverRect
+        XCTAssertFalse(controller.state.expandsLeft)
+        XCTAssertEqual(puck.midX, panel.frame.width / 2)
+        XCTAssertNil(host.hitTest(NSPoint(x: puck.maxX + 80, y: puck.midY)))
+
+        host.onHoverChange?(true)
+        await settleObservation()
+        XCTAssertEqual(host.hoverRect.minX, puck.minX)
+        XCTAssertEqual(host.hoverRect.width, 288)
+        XCTAssertEqual(puckOrigin(controller), NSPoint(x: -1200, y: 300))
+
+        panel.setFrameOrigin(NSPoint(x: -160 - 192, y: 320))
+        await settleObservation()
+        XCTAssertTrue(controller.state.expandsLeft)
+        XCTAssertEqual(host.hoverRect.maxX, puck.maxX)
+        XCTAssertEqual(host.hoverRect.width, 288)
+        host.onHoverChange?(false)
+        await settleObservation()
+        XCTAssertEqual(host.hoverRect, puck)
+        controller.hide()
+        XCTAssertEqual(store.position(for: screen), NSPoint(x: -160, y: 320))
+        controller.show()
+        XCTAssertEqual(puckOrigin(controller), NSPoint(x: -160, y: 320))
+        XCTAssertTrue(controller.state.expandsLeft)
+    }
+
+    func testRestoreClampsAnOffscreenPuckToTheVisibleDisplay() {
+        let screen = TestScreen(displayID: 102, frame: NSRect(x: 0, y: 0, width: 1440, height: 900))
+        let store = FloatingTimerPosition(defaults: makeDefaults())
+        store.record(NSPoint(x: 1800, y: -234), for: screen)
+        let controller = makeController(positionStore: store, screenProvider: { screen })
+        controller.show()
+        XCTAssertEqual(puckOrigin(controller), NSPoint(x: 1440 - 136, y: 0))
+        XCTAssertTrue(controller.state.expandsLeft)
     }
 
     func testHideClearsHoverAndNewProjectField() {

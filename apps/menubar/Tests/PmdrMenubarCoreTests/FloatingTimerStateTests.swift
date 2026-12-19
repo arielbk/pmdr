@@ -2,7 +2,7 @@ import XCTest
 @testable import PmdrMenubarCore
 
 /// Records every CLI call; `status()` returns whatever was last set.
-private actor RecordingCommands: PmdrCommanding {
+actor RecordingCommands: PmdrCommanding {
     enum Call: Equatable {
         case start(String?), pause, resume, stop, setProject(String?)
     }
@@ -258,9 +258,10 @@ final class FloatingTimerStateTests: XCTestCase {
         XCTAssertEqual(state.selectedProject, "A")
     }
 
-    func test_choose_starts_when_idle_and_switches_when_active() async throws {
+    func test_choose_selects_when_idle_and_switches_when_active() async throws {
         let state = try await makeState()
         state.choose("A")
+        XCTAssertEqual(state.selectedProject, "A")
         await state.model.pendingMutations?.value
 
         await commands.set(status: .running(active(project: "A")))
@@ -271,13 +272,13 @@ final class FloatingTimerStateTests: XCTestCase {
         await state.model.pendingMutations?.value
 
         let calls = await commands.calls
-        XCTAssertEqual(calls, [.start("A"), .setProject("B"), .setProject(nil)])
+        XCTAssertEqual(calls, [.setProject("A"), .setProject("B"), .setProject(nil)])
     }
 
-    func test_new_project_starts_when_idle_and_closes_the_field() async throws {
+    func test_new_project_selects_when_idle_and_closes_the_field() async throws {
         let state = try await makeState()
         state.beginAddingProject()
-        XCTAssertEqual(state.commitTitle, "Start")
+        XCTAssertEqual(state.commitTitle, "Add")
         state.newProjectName = "  Fresh  "
         XCTAssertTrue(state.canCommitNewProject)
 
@@ -285,7 +286,7 @@ final class FloatingTimerStateTests: XCTestCase {
         await state.model.pendingMutations?.value
 
         let calls = await commands.calls
-        XCTAssertEqual(calls, [.start("Fresh")])
+        XCTAssertEqual(calls, [.setProject("Fresh")])
         XCTAssertFalse(state.isAddingProject)
         XCTAssertEqual(state.newProjectName, "")
     }

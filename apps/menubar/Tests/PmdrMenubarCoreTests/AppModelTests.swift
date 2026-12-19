@@ -75,7 +75,7 @@ private actor StubCommands: PmdrCommanding {
 
     func listProjects(includeArchived: Bool) async throws -> [ProjectRecord] {
         calls.append(.listProjects)
-        return projects
+        return includeArchived ? projects : projects.filter { !$0.archived }
     }
 
     func config() async throws -> PmdrConfig {
@@ -125,7 +125,8 @@ private func active(
     endsAt: Int? = t0Ms + 600_000,
     durationMs: Int = 1_500_000,
     today: Int = 2,
-    project: String? = "pmdr"
+    project: String? = "pmdr",
+    projectColor: String? = nil
 ) -> Status.Active {
     .init(
         remainingMs: remainingMs,
@@ -135,12 +136,13 @@ private func active(
         phase: phase,
         completedFocusBlocks: 1,
         todayFocusBlocks: today,
-        project: project
+        project: project,
+        projectColor: projectColor
     )
 }
 
-private func project(_ name: String, archived: Bool = false) -> ProjectRecord {
-    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00Z")
+private func project(_ name: String, archived: Bool = false, color: String? = nil) -> ProjectRecord {
+    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00Z", color: color)
 }
 
 @MainActor
@@ -157,13 +159,68 @@ final class AppModelTests: XCTestCase {
         lastProjectOnDisk = nil
     }
 
-    private func makeModel() -> AppModel {
+    private func makeModel(autoStart: Bool = false) -> AppModel {
         AppModel(
             commands: commands,
             now: { [unowned self] in self.clock },
+            autoStartBreaks: { autoStart },
             scheduleTick: ticks.schedule,
             lastProjectReader: { [unowned self] in self.lastProjectOnDisk }
         )
+    }
+
+    func test_dialProgressInterpolatesWithoutChangingTitle() async {
+        let model = makeModel()
+        await commands.set(status: .running(active(remainingMs: 60_000, endsAt: t0Ms + 60_000, durationMs: 60_000)))
+        await model.poll()
+        clock = t0.addingTimeInterval(0.5)
+        XCTAssertEqual(model.continuousProgress, 0.5 / 60, accuracy: 0.00001)
+        XCTAssertEqual(model.title, "1:00")
+        await commands.set(status: .paused(active(remainingMs: 30_000, endsAt: nil, durationMs: 60_000)))
+        await model.poll()
+        clock = t0.addingTimeInterval(3)
+        XCTAssertEqual(model.continuousProgress, 0.5)
+    }
+
+    private var readyBreak: Status {
+        .paused(.init(remainingMs: 300_000, durationMs: 300_000, startedAt: t0Ms,
+                      phase: .break, completedFocusBlocks: 1))
+    }
+
+    func test_autoStartOnlyResumesAnObservedFreshTransitionOnce() async {
+        let model = makeModel(autoStart: true)
+        await commands.set(status: .running(active(endsAt: t0Ms)))
+        await model.poll()
+        await commands.set(status: readyBreak)
+        await model.poll()
+        await model.pendingMutations?.value
+        await model.poll()
+        let resumes = await commands.count(.resume)
+        XCTAssertEqual(resumes, 1)
+    }
+
+    func test_pendingBreakWaitsByDefault() async {
+        let model = makeModel()
+        await commands.set(status: .running(active(endsAt: t0Ms)))
+        await model.poll()
+        await commands.set(status: readyBreak)
+        await model.poll()
+        XCTAssertTrue(model.isBreakReady)
+        XCTAssertNil(model.pendingMutations)
+    }
+
+    func test_autoStartDoesNotResumeOnLaunchOrAfterSleep() async {
+        let model = makeModel(autoStart: true)
+        await commands.set(status: readyBreak)
+        await model.poll()
+        XCTAssertNil(model.pendingMutations)
+        await commands.set(status: .running(active(endsAt: t0Ms)))
+        await model.poll()
+        clock = t0.addingTimeInterval(120)
+        await commands.set(status: readyBreak)
+        await model.poll()
+        XCTAssertTrue(model.isBreakReady)
+        XCTAssertNil(model.pendingMutations)
     }
 
     // MARK: Initial state
@@ -194,6 +251,59 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.config.focusMinutes, 50)
         XCTAssertEqual(model.lastUsedProject, "pmdr")
         XCTAssertEqual(model.title, "10:00")
+    }
+
+    func test_project_colours_come_from_the_project_list() async throws {
+        let model = makeModel()
+        await commands.set(projects: [project("pmdr", color: "sage"), project("blog")])
+        await commands.set(status: .running(active(project: "pmdr")))
+
+        try await model.refresh()
+
+        XCTAssertEqual(model.colorID(for: "pmdr"), .sage)
+        XCTAssertEqual(model.colorID(for: "PMDR"), .sage)
+        XCTAssertEqual(model.colorID(for: "blog"), ProjectColorID.resolved(stored: nil, projectName: "blog"))
+        XCTAssertEqual(model.currentProjectColor, .sage)
+        XCTAssertEqual(model.displayProjectColor, .sage)
+    }
+
+    func test_archived_projects_keep_their_colour_but_stay_out_of_pickers() async throws {
+        let model = makeModel()
+        await commands.set(projects: [
+            project("pmdr"),
+            ProjectRecord(name: "thesis", archived: true, createdAt: "2026-01-01", color: "rose"),
+        ])
+
+        try await model.refresh()
+
+        XCTAssertEqual(model.visibleProjects.map(\.name), ["pmdr"])
+        XCTAssertEqual(model.colorID(for: "thesis"), .rose, "Insights still draws archived projects")
+    }
+
+    func test_current_project_colour_prefers_the_status_payload() async throws {
+        let model = makeModel()
+        await commands.set(projects: [project("pmdr", color: "sage")])
+        await commands.set(status: .running(active(project: "pmdr", projectColor: "teal")))
+
+        try await model.refresh()
+
+        XCTAssertEqual(model.currentProjectColor, .teal)
+    }
+
+    func test_no_project_means_no_colour() async throws {
+        let model = makeModel()
+        await commands.set(status: .running(active(project: nil)))
+
+        try await model.refresh()
+
+        XCTAssertNil(model.currentProjectColor)
+        XCTAssertNil(model.displayProjectColor)
+    }
+
+    func test_replaceProjects_updates_colours() {
+        let model = makeModel()
+        model.replaceProjects([project("pmdr", color: "clay")])
+        XCTAssertEqual(model.colorID(for: "pmdr"), .clay)
     }
 
     func test_poll_applies_status_without_touching_projects_or_config() async {
@@ -447,11 +557,24 @@ final class AppModelTests: XCTestCase {
 
     // MARK: Projects
 
-    func test_add_project_starts_it_when_idle() async {
+    func test_add_project_selects_it_without_starting_when_idle() async {
         let model = makeModel()
-        await model.addProject("  New thing ")?.value
+        let task = model.addProject("  New thing ")
+        XCTAssertEqual(model.displayProject, "New thing")
+        await task?.value
         let calls = await commands.calls
-        XCTAssertTrue(calls.contains(.start(project: "New thing", forceUnassigned: false)))
+        XCTAssertEqual(calls.first, .setProject("New thing"))
+        XCTAssertFalse(calls.contains { if case .start = $0 { return true } else { return false } })
+    }
+
+    func test_set_project_when_idle_selects_the_next_start_without_starting() async {
+        let model = makeModel()
+        model.setProject("pmdr")
+        XCTAssertEqual(model.displayProject, "pmdr")
+        XCTAssertTrue(model.isIdle)
+        await model.pendingMutations?.value
+        let calls = await commands.calls
+        XCTAssertFalse(calls.contains { if case .start = $0 { return true } else { return false } })
     }
 
     func test_add_project_switches_to_it_when_active() async {

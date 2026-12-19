@@ -11,10 +11,40 @@ import { randomBytes } from "node:crypto";
 
 const UNASSIGNED = "(unassigned)";
 
+/**
+ * Palette ids a project colour may take. The CLI only stores and validates the
+ * id; the menubar app maps each id to an actual colour.
+ */
+export const PROJECT_COLORS = [
+  "amber",
+  "moon",
+  "sage",
+  "rose",
+  "violet",
+  "clay",
+  "teal",
+  "slate",
+] as const;
+
+export type ProjectColor = (typeof PROJECT_COLORS)[number];
+
+/** Normalises a colour id, or throws listing the valid ids. */
+export function parseProjectColor(raw: string): ProjectColor {
+  const normalized = raw.trim().toLowerCase();
+  if ((PROJECT_COLORS as readonly string[]).includes(normalized)) {
+    return normalized as ProjectColor;
+  }
+  throw new Error(
+    `Unknown colour "${raw.trim()}". Use one of: ${PROJECT_COLORS.join(", ")}`,
+  );
+}
+
 export interface ProjectRecord {
   name: string;
   archived: boolean;
   createdAt: string;
+  /** Palette id from `PROJECT_COLORS`; absent when the user hasn't picked one. */
+  color?: string;
 }
 
 interface ProjectsFile {
@@ -134,6 +164,27 @@ export function createProjectsModule(stateDir: string) {
     return projects[oldIdx]!;
   }
 
+  function setProjectColor(name: string, color: ProjectColor | null): ProjectRecord {
+    const trimmed = name.trim();
+    if (isUnassigned(trimmed)) {
+      throw new Error(`"${UNASSIGNED}" is a reserved sentinel and cannot have a colour`);
+    }
+    const projects = readProjects();
+    const normalized = trimmed.toLowerCase();
+    const idx = projects.findIndex((p) => p.name.toLowerCase() === normalized);
+    if (idx === -1) {
+      throw new Error(`Project "${trimmed}" not found`);
+    }
+    const record = projects[idx]!;
+    if (color === null) {
+      delete record.color;
+    } else {
+      record.color = color;
+    }
+    writeProjects(projects);
+    return record;
+  }
+
   function readLastProject(): string | null {
     try {
       const raw = readFileSync(lastProjectFile, "utf8");
@@ -176,7 +227,7 @@ export function createProjectsModule(stateDir: string) {
     return project.name;
   }
 
-  return { readProjects, writeProjects, findProject, upsertProject, archiveProject, unarchiveProject, listProjects, renameProject, readLastProject, writeLastProject, resolveLastActiveProject };
+  return { readProjects, writeProjects, findProject, upsertProject, archiveProject, unarchiveProject, listProjects, renameProject, setProjectColor, readLastProject, writeLastProject, resolveLastActiveProject };
 }
 
 const _prod = createProjectsModule(join(homedir(), ".local", "state", "pmdr"));

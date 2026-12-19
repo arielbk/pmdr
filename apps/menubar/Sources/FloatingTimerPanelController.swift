@@ -7,12 +7,17 @@ import SwiftUI
 /// tracking and when the panel may take keyboard focus. Everything visual and
 /// stateful lives in `FloatingTimerState` and `FloatingTimerView`.
 @MainActor
-final class FloatingTimerPanelController {
+final class FloatingTimerPanelController: NSObject, NSWindowDelegate {
     /// Builds the panel's SwiftUI content. `hide` closes the panel the way the
     /// hotkey does (saving its position).
     typealias MakeContent = @MainActor (_ hide: @escaping () -> Void) -> AnyView
 
-    static let visualSize = NSSize(width: 240, height: 136)
+    // The puck sits at the center of the clear, borderless window. Leaving
+    // room on both sides lets it change direction mid-drag without moving
+    // the window under the pointer or fighting AppKit's drag loop.
+    private static let reach = FloatingTimerLayout.extensionWidth
+    static let visualSize = NSSize(width: FloatingTimerLayout.pill.width + reach,
+                                   height: FloatingTimerLayout.pill.height)
     private static let surface = OverlaySurface.standard
     static let defaultPanelSize = surface.panelSize(forVisualSize: visualSize)
 
@@ -21,7 +26,7 @@ final class FloatingTimerPanelController {
     private let positionStore: FloatingTimerPosition
     private let screenProvider: () -> NSScreen?
     private let makeContent: MakeContent
-    private var keyObservation: ObservationLoop?
+    private var panelObservation: ObservationLoop?
 
     init(
         state: FloatingTimerState,
@@ -72,7 +77,8 @@ final class FloatingTimerPanelController {
             return
         }
 
-        positionStore.record(panel.frame.origin, for: screen)
+        // Persist the collapsed position, independent of hover and direction.
+        positionStore.record(NSPoint(x: panel.frame.minX + Self.reach, y: panel.frame.minY), for: screen)
     }
 
     // MARK: Panel
@@ -91,24 +97,33 @@ final class FloatingTimerPanelController {
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
         Self.surface.configure(panel)
-        // `.overlaySurface()` draws its own shadow inside the transparent
-        // margin; a window-server shadow on top would double it.
+        // SwiftUI casts the shadow from the capsule itself.
         panel.hasShadow = false
 
-        let root = makeContent { [weak self] in self?.hide() }
-            .padding(Self.surface.shadowMargin)
+        panel.delegate = self
+        let root = FloatingTimerRoot(
+            state: state,
+            content: makeContent { [weak self] in self?.hide() }
+        ).padding(Self.surface.shadowMargin)
         let host = FloatingTimerHostingView(rootView: AnyView(root))
         // Fixed-size content: don't let SwiftUI push min/max sizes onto the panel.
         host.sizingOptions = []
         host.frame = frame
         host.autoresizingMask = [.width, .height]
         host.appearance = NSAppearance(named: Self.surface.appearanceName)
-        host.hoverRect = Self.surface.surfaceFrame(forVisualSize: Self.visualSize)
         host.onHoverChange = { [weak self] hovered in self?.state.isHovered = hovered }
         panel.contentView = host
 
-        keyObservation = ObservationLoop { [weak self, weak panel] in
-            guard let self, let panel else { return }
+        panelObservation = ObservationLoop { [weak self, weak panel, weak host] in
+            guard let self, let panel, let host else { return }
+            // Only the visible area should trigger hover. While editing, keep
+            // tracking the full pill even if the pointer leaves and returns.
+            let surface = Self.surface.surfaceFrame(forVisualSize: Self.visualSize)
+            let extra = self.state.showsControls ? Self.reach : 0
+            let x = surface.minX + Self.reach - (self.state.expandsLeft ? extra : 0)
+            let rect = NSRect(x: x, y: surface.minY,
+                              width: FloatingTimerLayout.puck.width + extra, height: surface.height)
+            if rect != host.hoverRect { host.hoverRect = rect }
             self.updateKeyStatus(of: panel, wantsKey: self.state.isAddingProject)
         }
         return panel
@@ -131,9 +146,28 @@ final class FloatingTimerPanelController {
     private func position(_ panel: NSPanel, on screen: NSScreen?) {
         guard let screen else { return }
 
+        let size = Self.surface.panelSize(forVisualSize: FloatingTimerLayout.puck)
         let origin = positionStore.position(for: screen)
-            ?? positionStore.defaultPosition(for: screen, windowSize: Self.defaultPanelSize)
-        panel.setFrameOrigin(origin)
+            ?? positionStore.defaultPosition(for: screen, windowSize: size)
+        // Saved coordinates may predate a display layout or resolution change.
+        let visible = screen.visibleFrame
+        let x = max(visible.minX, min(origin.x, visible.maxX - size.width))
+        let y = max(visible.minY, min(origin.y, visible.maxY - size.height))
+        panel.setFrameOrigin(NSPoint(x: x - Self.reach, y: y))
+        updateExpansion(for: panel.frame, on: screen)
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard let panel, let screen = screen(containing: panel.frame) ?? screenProvider() else { return }
+        updateExpansion(for: panel.frame, on: screen)
+    }
+
+    private func updateExpansion(for frame: NSRect, on screen: NSScreen) {
+        let visible = screen.visibleFrame
+        let right = visible.maxX - frame.midX
+        let left = frame.midX - visible.minX
+        let required = FloatingTimerLayout.puck.width / 2 + Self.reach
+        state.expandsLeft = right < required && left > right
     }
 
     private func screen(containing frame: NSRect) -> NSScreen? {
@@ -143,6 +177,20 @@ final class FloatingTimerPanelController {
         // happens to overlap the same coordinates.
         let candidates = [screenProvider()].compactMap { $0 } + NSScreen.screens
         return candidates.first { $0.frame.contains(center) }
+    }
+}
+
+/// Align the hosting slot to the chosen side of the fixed window. The
+/// floating view animates inside this slot, anchored at its opposite edge.
+private struct FloatingTimerRoot: View {
+    let state: FloatingTimerState
+    let content: AnyView
+
+    var body: some View {
+        content
+            .frame(width: FloatingTimerLayout.pill.width, height: FloatingTimerLayout.pill.height)
+            .frame(width: FloatingTimerPanelController.visualSize.width,
+                   alignment: state.expandsLeft ? .leading : .trailing)
     }
 }
 
@@ -175,6 +223,13 @@ final class FloatingTimerHostingView: NSHostingView<AnyView> {
     private(set) var hoverArea: NSTrackingArea?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Only the capsule hosts controls or a drag target. Keep the clear
+        // space reserved for expansion out of the hit-testing hierarchy.
+        guard hoverRect.contains(convert(point, from: superview)) else { return nil }
+        return super.hitTest(point)
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
