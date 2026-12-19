@@ -23,6 +23,8 @@ final class ManageProjectsWindowController: NSWindowController {
         window.applyBezelChrome()
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 560, height: 400))
+        // Matches ManageProjectsView's minimum, so the archive hint never wraps.
+        window.contentMinSize = NSSize(width: 560, height: 360)
         window.restoreFrame(autosaveName: "pmdr.manageProjects")
         super.init(window: window)
     }

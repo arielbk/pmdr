@@ -2,9 +2,18 @@ import AppKit
 
 extension NSWindow {
     /// Restores the window's saved frame (or centers it the first time) and
-    /// keeps saving it under `name`.
+    /// keeps saving it under `name`. A frame saved before the window's
+    /// `contentMinSize` grew is enlarged to fit it, keeping its top-left corner.
     func restoreFrame(autosaveName name: NSWindow.FrameAutosaveName) {
         if !setFrameUsingName(name) { center() }
+        let content = contentRect(forFrameRect: frame)
+        let width = max(content.width, contentMinSize.width)
+        let height = max(content.height, contentMinSize.height)
+        if width != content.width || height != content.height {
+            let top = frame.maxY
+            setContentSize(NSSize(width: width, height: height))
+            setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+        }
         setFrameAutosaveName(name)
     }
 

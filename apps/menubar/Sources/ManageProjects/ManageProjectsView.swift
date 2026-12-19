@@ -26,7 +26,7 @@ struct ManageProjectsView: View {
             sidebar
             detail
         }
-        .frame(minWidth: 520, minHeight: 360)
+        .frame(minWidth: 560, minHeight: 360)
         .background(WindowPalette.detailGround)
         .ignoresSafeArea(edges: .top)
         .environment(\.colorScheme, .dark)
@@ -278,7 +278,9 @@ struct ManageProjectsView: View {
             Text(project.archived ? "Archived projects stay in Insights." : "Archiving keeps history in Insights.")
                 .font(WindowFont.body)
                 .foregroundStyle(WindowPalette.tertiaryInk)
-            Spacer()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 12)
             Button(model.archiveActionTitle(for: project)) {
                 Task { await model.toggleArchived(project) }
             }
