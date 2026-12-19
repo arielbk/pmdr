@@ -333,7 +333,8 @@ public final class AppModel {
         let generation = stateGeneration
         let events = try await poller.pollOnce()
         let fetched = await poller.currentStatus() ?? .idle()
-        let projects = try await commands.listProjects(includeArchived: false)
+        // Archived too: Insights still draws them in their colour.
+        let projects = try await commands.listProjects(includeArchived: true)
         let config = try await commands.config()
         guard generation == stateGeneration else { return }
         stateGeneration &+= 1
