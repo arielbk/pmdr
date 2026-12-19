@@ -308,6 +308,15 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(sleeper.requested, [], "pickers don't debounce")
     }
 
+    func test_previewing_a_sound_plays_the_current_choice_without_writing() async {
+        let model = makeModel()
+        model.load(config: PmdrConfig(breakEndSound: "Submarine"), launchAtLogin: false, shortcuts: .defaults)
+        model.previewSound(for: .breakEnd)
+        XCTAssertEqual(previewed, ["Submarine"])
+        await model.pendingWrites?.value
+        XCTAssertEqual(writer.writes, [])
+    }
+
     func test_load_and_restore_defaults_never_preview_sounds() async {
         let model = makeModel()
         model.load(config: PmdrConfig(focusEndSound: "Hero"), launchAtLogin: false, shortcuts: .defaults)

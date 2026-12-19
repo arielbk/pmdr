@@ -326,6 +326,11 @@ public final class SettingsModel {
         flush()
     }
 
+    /// Plays the sound currently chosen for `sound`, without changing it.
+    public func previewSound(for sound: SettingsSound) {
+        previewSound(values[sound])
+    }
+
     public func setLaunchAtLogin(_ enabled: Bool) {
         guard let loginItem else { return }
         launchAtLogin = enabled
