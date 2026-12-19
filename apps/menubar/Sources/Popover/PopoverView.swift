@@ -210,32 +210,28 @@ struct PopoverView: View {
                 Text("No projects")
             }
             ForEach(model.visibleProjects, id: \.name) { project in
-                Button {
-                    choose(project.name)
-                } label: {
-                    if project.name == model.displayProject {
-                        Label(project.name, systemImage: "checkmark")
-                    } else {
+                Toggle(isOn: Binding(get: { project.name == model.displayProject },
+                                     set: { _ in choose(project.name) })) {
+                    Label {
                         Text(project.name)
+                    } icon: {
+                        Image(nsImage: model.colorID(for: project.name).menuImage)
                     }
                 }
             }
             Divider()
-            Button {
-                choose(nil)
-            } label: {
-                if model.displayProject == nil {
-                    Label("None", systemImage: "checkmark")
-                } else {
-                    Text("None")
-                }
-            }
+            Toggle("None", isOn: Binding(get: { model.displayProject == nil },
+                                         set: { _ in choose(nil) }))
             Button("New project…") {
                 isAddingProject = true
                 isNewProjectFocused = true
             }
         } label: {
             HStack(spacing: 4) {
+                if phase != .breakTime, let color = model.displayProjectColor {
+                    ProjectDot(color: color, size: 6)
+                        .padding(.trailing, 2)
+                }
                 Text(phase == .breakTime ? "Look away for a bit" : model.displayProject ?? "No project")
                     .lineLimit(1)
                     .truncationMode(.tail)
