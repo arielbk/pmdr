@@ -8,6 +8,7 @@ public protocol ProjectManaging: Sendable {
     func renameProject(_ oldName: String, to newName: String) async throws
     func archiveProject(_ name: String) async throws
     func unarchiveProject(_ name: String) async throws
+    func setProjectColor(_ name: String, to color: String?) async throws
 }
 
 extension PmdrClient: ProjectManaging {}
@@ -136,7 +137,7 @@ public final class ProjectsViewModel {
             return
         }
         errorMessage = nil
-        replaceLocally(original) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt) }
+        replaceLocally(original) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt, color: $0.color) }
         await mutate(newName) { try await $0.renameProject(original, to: newName) }
     }
 
@@ -146,7 +147,7 @@ public final class ProjectsViewModel {
         guard !isBusy(project.name) else { return }
         errorMessage = nil
         let archive = !project.archived
-        replaceLocally(project.name) { ProjectRecord(name: $0.name, archived: archive, createdAt: $0.createdAt) }
+        replaceLocally(project.name) { ProjectRecord(name: $0.name, archived: archive, createdAt: $0.createdAt, color: $0.color) }
         await mutate(project.name) { client in
             if archive {
                 try await client.archiveProject(project.name)
@@ -154,6 +155,21 @@ public final class ProjectsViewModel {
                 try await client.unarchiveProject(project.name)
             }
         }
+    }
+
+    // MARK: - Colour
+
+    /// Picks a swatch; nil clears the stored colour (the project then draws in
+    /// its fallback colour). Applies optimistically like rename/archive.
+    public func setColor(_ color: ProjectColorID?, for project: String) async {
+        guard !isBusy(project) else { return }
+        guard let current = projects.first(where: { $0.name == project }) else { return }
+        guard current.color != color?.rawValue else { return }
+        errorMessage = nil
+        replaceLocally(project) {
+            ProjectRecord(name: $0.name, archived: $0.archived, createdAt: $0.createdAt, color: color?.rawValue)
+        }
+        await mutate(project) { try await $0.setProjectColor(project, to: color?.rawValue) }
     }
 
     // MARK: - Add

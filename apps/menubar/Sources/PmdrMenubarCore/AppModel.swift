@@ -156,6 +156,27 @@ public final class AppModel {
     /// one Start would use.
     public var displayProject: String? { activeSession?.project ?? (isIdle ? lastUsedProject : nil) }
 
+    /// Colour of any project by name (case-insensitive), falling back to the
+    /// stable per-name pick for projects without a stored colour.
+    public func colorID(for project: String) -> ProjectColorID {
+        let stored = projects.first { $0.name.lowercased() == project.lowercased() }?.color
+        return ProjectColorID.resolved(stored: stored, projectName: project)
+    }
+
+    /// Colour of the running/paused block's project; nil when unassigned.
+    /// The status payload's colour wins (it's fresher than the project list).
+    public var currentProjectColor: ProjectColorID? {
+        guard let session = activeSession, let project = session.project else { return nil }
+        if let stored = session.projectColor, let id = ProjectColorID(rawValue: stored) { return id }
+        return colorID(for: project)
+    }
+
+    /// Colour for `displayProject`; nil when there's no project to show.
+    public var displayProjectColor: ProjectColorID? {
+        if activeSession != nil { return currentProjectColor }
+        return displayProject.map(colorID(for:))
+    }
+
     public var todayFocusBlocks: Int {
         switch status {
         case .idle(let today): return today

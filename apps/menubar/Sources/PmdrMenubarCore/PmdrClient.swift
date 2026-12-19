@@ -21,6 +21,8 @@ public enum Status: Equatable, Sendable {
         public let completedFocusBlocks: Int
         public let todayFocusBlocks: Int
         public let project: String?
+        /// Palette id of `project` when it has one (`ProjectColorID` raw value).
+        public let projectColor: String?
 
         public init(
             remainingMs: Int,
@@ -30,7 +32,8 @@ public enum Status: Equatable, Sendable {
             phase: Phase,
             completedFocusBlocks: Int,
             todayFocusBlocks: Int = 0,
-            project: String? = nil
+            project: String? = nil,
+            projectColor: String? = nil
         ) {
             self.remainingMs = remainingMs
             self.endsAt = endsAt
@@ -40,6 +43,7 @@ public enum Status: Equatable, Sendable {
             self.completedFocusBlocks = completedFocusBlocks
             self.todayFocusBlocks = todayFocusBlocks
             self.project = project
+            self.projectColor = projectColor
         }
     }
 }
@@ -48,11 +52,16 @@ public struct ProjectRecord: Equatable, Sendable {
     public let name: String
     public let archived: Bool
     public let createdAt: String
+    /// Stored palette id (`ProjectColorID` raw value); nil when unset. Kept as
+    /// a string so an id this build doesn't know still round-trips. Use
+    /// `colorID` to draw.
+    public let color: String?
 
-    public init(name: String, archived: Bool, createdAt: String) {
+    public init(name: String, archived: Bool, createdAt: String, color: String? = nil) {
         self.name = name
         self.archived = archived
         self.createdAt = createdAt
+        self.color = color
     }
 }
 
@@ -359,6 +368,15 @@ public struct PmdrClient: Sendable {
         _ = try await run(arguments: ["project", "unarchive", name])
     }
 
+    static func projectColorArguments(_ name: String, color: String?) -> [String] {
+        ["project", "color", name, color ?? "--none"]
+    }
+
+    /// `pmdr project color <name> <id>`, or `--none` to clear when `color` is nil.
+    public func setProjectColor(_ name: String, to color: String?) async throws {
+        _ = try await run(arguments: Self.projectColorArguments(name, color: color))
+    }
+
     // MARK: - Decoding
 
     private struct RawStatus: Decodable {
@@ -371,6 +389,7 @@ public struct PmdrClient: Sendable {
         let completedFocusBlocks: Int?
         let todayFocusBlocks: Int?
         let project: String?
+        let projectColor: String?
     }
 
     private struct RawToday: Decodable {
@@ -401,6 +420,7 @@ public struct PmdrClient: Sendable {
         let name: String
         let archived: Bool
         let createdAt: String
+        let color: String?
     }
 
     private struct RawAppStatus: Decodable {
@@ -452,7 +472,8 @@ public struct PmdrClient: Sendable {
                 phase: phase,
                 completedFocusBlocks: blocks,
                 todayFocusBlocks: raw.todayFocusBlocks ?? 0,
-                project: raw.project
+                project: raw.project,
+                projectColor: raw.projectColor
             )
             return raw.state == "running" ? .running(active) : .paused(active)
         default:
@@ -490,7 +511,7 @@ public struct PmdrClient: Sendable {
         do {
             let raw = try JSONDecoder().decode(RawProjects.self, from: data)
             return raw.projects.map {
-                ProjectRecord(name: $0.name, archived: $0.archived, createdAt: $0.createdAt)
+                ProjectRecord(name: $0.name, archived: $0.archived, createdAt: $0.createdAt, color: $0.color)
             }
         } catch {
             throw PmdrClientError.decodingFailed("invalid projects JSON: \(error)")

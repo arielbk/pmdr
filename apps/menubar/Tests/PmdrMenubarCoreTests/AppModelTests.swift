@@ -125,7 +125,8 @@ private func active(
     endsAt: Int? = t0Ms + 600_000,
     durationMs: Int = 1_500_000,
     today: Int = 2,
-    project: String? = "pmdr"
+    project: String? = "pmdr",
+    projectColor: String? = nil
 ) -> Status.Active {
     .init(
         remainingMs: remainingMs,
@@ -135,12 +136,13 @@ private func active(
         phase: phase,
         completedFocusBlocks: 1,
         todayFocusBlocks: today,
-        project: project
+        project: project,
+        projectColor: projectColor
     )
 }
 
-private func project(_ name: String, archived: Bool = false) -> ProjectRecord {
-    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00Z")
+private func project(_ name: String, archived: Bool = false, color: String? = nil) -> ProjectRecord {
+    ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00Z", color: color)
 }
 
 @MainActor
@@ -194,6 +196,46 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.config.focusMinutes, 50)
         XCTAssertEqual(model.lastUsedProject, "pmdr")
         XCTAssertEqual(model.title, "10:00")
+    }
+
+    func test_project_colours_come_from_the_project_list() async throws {
+        let model = makeModel()
+        await commands.set(projects: [project("pmdr", color: "sage"), project("blog")])
+        await commands.set(status: .running(active(project: "pmdr")))
+
+        try await model.refresh()
+
+        XCTAssertEqual(model.colorID(for: "pmdr"), .sage)
+        XCTAssertEqual(model.colorID(for: "PMDR"), .sage)
+        XCTAssertEqual(model.colorID(for: "blog"), ProjectColorID.resolved(stored: nil, projectName: "blog"))
+        XCTAssertEqual(model.currentProjectColor, .sage)
+        XCTAssertEqual(model.displayProjectColor, .sage)
+    }
+
+    func test_current_project_colour_prefers_the_status_payload() async throws {
+        let model = makeModel()
+        await commands.set(projects: [project("pmdr", color: "sage")])
+        await commands.set(status: .running(active(project: "pmdr", projectColor: "teal")))
+
+        try await model.refresh()
+
+        XCTAssertEqual(model.currentProjectColor, .teal)
+    }
+
+    func test_no_project_means_no_colour() async throws {
+        let model = makeModel()
+        await commands.set(status: .running(active(project: nil)))
+
+        try await model.refresh()
+
+        XCTAssertNil(model.currentProjectColor)
+        XCTAssertNil(model.displayProjectColor)
+    }
+
+    func test_replaceProjects_updates_colours() {
+        let model = makeModel()
+        model.replaceProjects([project("pmdr", color: "clay")])
+        XCTAssertEqual(model.colorID(for: "pmdr"), .clay)
     }
 
     func test_poll_applies_status_without_touching_projects_or_config() async {
