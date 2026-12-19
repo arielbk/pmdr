@@ -234,6 +234,48 @@ final class ProjectsViewModelTests: XCTestCase {
         await task.value
     }
 
+    func test_refresh_loadsThisMonthsFocusPerProject() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 8, day: 12, hour: 12)))
+        let ranges = MonthRanges()
+        let model = ProjectsViewModel(
+            client: StubProjects([project("Alpha"), project("Beta")]),
+            loadLog: { range in
+                await ranges.record(range)
+                return LogResult(
+                    from: range.from,
+                    to: range.to,
+                    days: [
+                        LogDay(date: "2026-08-03", groups: [LogGroup(project: "Alpha", pomodoros: 4, totalMs: 5_400_000)], total: LogTotal(pomodoros: 4, totalMs: 5_400_000)),
+                        LogDay(date: "2026-08-04", groups: [LogGroup(project: "Alpha", pomodoros: 4, totalMs: 9_000_000)], total: LogTotal(pomodoros: 4, totalMs: 9_000_000)),
+                    ],
+                    total: LogTotal(pomodoros: 8, totalMs: 14_400_000)
+                )
+            },
+            now: { now },
+            calendar: calendar
+        )
+
+        await model.refresh()
+
+        let requested = await ranges.ranges
+        XCTAssertEqual(requested, [InsightsDateRange(from: "2026-08-01", to: "2026-08-12")])
+        XCTAssertEqual(model.monthHours(for: "Alpha"), 4)
+        XCTAssertEqual(model.monthHours(for: "Beta"), 0)
+        XCTAssertEqual(model.monthSummary(for: "Alpha"), "4h this month")
+    }
+
+    func test_monthFocusFailure_isQuiet() async {
+        let model = ProjectsViewModel(
+            client: StubProjects([project("Alpha")]),
+            loadLog: { _ in throw PmdrClientError.binaryNotFound }
+        )
+        await model.refresh()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(model.monthHours(for: "Alpha"), 0)
+    }
+
     func test_addProject_createsOnly_clearsField_andRefreshes() async {
         let client = StubProjects([project("Alpha")])
         var published: [[ProjectRecord]] = []
@@ -306,6 +348,11 @@ final class ProjectsViewModelTests: XCTestCase {
 
 private func project(_ name: String, archived: Bool = false, color: String? = nil) -> ProjectRecord {
     ProjectRecord(name: name, archived: archived, createdAt: "2026-01-01T00:00:00.000Z", color: color)
+}
+
+private actor MonthRanges {
+    private(set) var ranges: [InsightsDateRange] = []
+    func record(_ range: InsightsDateRange) { ranges.append(range) }
 }
 
 private actor ProjectsGate {

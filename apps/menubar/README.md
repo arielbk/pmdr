@@ -103,7 +103,9 @@ apps/menubar/
 │       ├── OverlaySurface.swift # shared dark surface for both floating overlays
 │       ├── PhaseNotifier.swift  # maps poller events to native banners (focus end, break end)
 │       ├── InsightsViewModel.swift # Insights state: range presets, reports, chart data, stale-load guard
-│       ├── ProjectsViewModel.swift # Manage projects state: rename/archive/add via CLI, validation
+│       ├── WeeklyInsights.swift  # pure Monday-week aggregation for Insights v2: per-week hours/shares, project trends + sparklines
+│       ├── ProjectColor.swift    # ProjectColorID palette ids (mirror of the CLI's PROJECT_COLORS) + stable fallback
+│       ├── ProjectsViewModel.swift # Manage projects state: rename/archive/colour/add via CLI, validation, month totals
 │       ├── PmdrClient.swift     # typed Swift client for the `pmdr` CLI
 │       ├── StatusPoller.swift   # actor that polls PmdrClient + emits change/phase events
 │       └── TitleFormatter.swift # pure Status → "M:SS" / "" formatter

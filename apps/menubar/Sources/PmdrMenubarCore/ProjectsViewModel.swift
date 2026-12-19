@@ -42,15 +42,30 @@ public final class ProjectsViewModel {
     public var newProjectName = ""
     public private(set) var isAdding = false
 
+    /// This calendar month's focus per project name, for the detail pane's
+    /// "Xh this month" line. Empty until loaded (or when no loader is given).
+    public private(set) var monthFocusMs: [String: Int] = [:]
+
     @ObservationIgnored private let client: ProjectManaging
     @ObservationIgnored private let onProjectsChanged: @MainActor ([ProjectRecord]) -> Void
+    @ObservationIgnored private let loadLog: InsightsViewModel.LogLoader?
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
 
+    /// - Parameter loadLog: `pmdr log --json` for a range (production:
+    ///   `PmdrClient.log(from:to:)`); nil skips the month totals.
     public init(
         client: ProjectManaging,
+        loadLog: InsightsViewModel.LogLoader? = nil,
+        now: @escaping () -> Date = Date.init,
+        calendar: Calendar = .current,
         onProjectsChanged: @escaping @MainActor ([ProjectRecord]) -> Void = { _ in }
     ) {
         self.client = client
+        self.loadLog = loadLog
+        self.now = now
+        self.calendar = calendar
         self.onProjectsChanged = onProjectsChanged
     }
 
@@ -85,6 +100,15 @@ public final class ProjectsViewModel {
         project.archived ? "Unarchive" : "Archive"
     }
 
+    public func monthHours(for project: String) -> Double {
+        Double(monthFocusMs[project] ?? 0) / 3_600_000
+    }
+
+    /// "4h this month", "1.5h this month".
+    public func monthSummary(for project: String) -> String {
+        "\(InsightsViewModel.hours(monthHours(for: project))) this month"
+    }
+
     // MARK: - Loading
 
     public func refresh() async {
@@ -98,12 +122,29 @@ public final class ProjectsViewModel {
             hasLoaded = true
             isLoading = false
             onProjectsChanged(fetched)
+            await refreshMonthFocus(generation: generation)
         } catch {
             guard generation == refreshGeneration else { return }
             isLoading = false
             hasLoaded = true
             errorMessage = "Couldn’t load projects: \(ClientFailure(error).message)"
         }
+    }
+
+    /// Best effort: a failure leaves the previous totals and shows no banner,
+    /// since the line is secondary to managing projects.
+    private func refreshMonthFocus(generation: UInt64) async {
+        guard let loadLog else { return }
+        let today = now()
+        guard let monthStart = calendar.dateInterval(of: .month, for: today)?.start else { return }
+        let formatter = WeeklyInsights.dayFormatter(calendar)
+        let range = InsightsDateRange(from: formatter.string(from: monthStart), to: formatter.string(from: today))
+        guard let log = try? await loadLog(range), generation == refreshGeneration else { return }
+        var totals: [String: Int] = [:]
+        for group in log.days.flatMap(\.groups) {
+            totals[group.project, default: 0] += group.totalMs
+        }
+        monthFocusMs = totals
     }
 
     public func dismissError() {
