@@ -107,9 +107,9 @@ apps/menubar/
 │   │   ├── InsightsWindowController.swift # window shell; loads once per open
 │   │   └── InsightsView.swift   # weekly stacked bars (Hours/Share), hover tooltip, project trend rows
 │   ├── ManageProjects/
-│   │   ├── ManageProjectsWindowController.swift # window shell + dark Bezel chrome; re-lists on open
+│   │   ├── ManageProjectsWindowController.swift # window shell; re-lists on open
 │   │   └── ManageProjectsView.swift # sidebar (Active/Archived/New) + detail: rename, colour, archive
-│   ├── WindowPresentation.swift # frame autosave + bring-to-front from the accessory app
+│   ├── WindowPresentation.swift # frame autosave, bring-to-front, dark Bezel window chrome
 │   ├── CapturePanel/
 │   │   ├── CapturePanelController.swift # thin NSPanel shell: keyability, spaces, position, resize
 │   │   └── CaptureView.swift    # SwiftUI capture content + "Today · N" history disclosure

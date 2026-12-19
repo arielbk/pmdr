@@ -37,16 +37,3 @@ final class ManageProjectsWindowController: NSWindowController {
         Task { await model.refresh() }
     }
 }
-
-extension NSWindow {
-    /// Dark, title-less chrome for the Projects and Insights windows: content
-    /// runs under a transparent 52pt titlebar (an empty unified toolbar), so
-    /// the traffic lights sit on the window's own ground as in Paper.
-    func applyBezelChrome() {
-        titlebarAppearsTransparent = true
-        titleVisibility = .hidden
-        toolbar = NSToolbar(identifier: "pmdr.bezelChrome")
-        toolbarStyle = .unified
-        appearance = NSAppearance(named: .darkAqua)
-    }
-}
