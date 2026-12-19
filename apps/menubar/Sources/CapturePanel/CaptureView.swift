@@ -34,19 +34,7 @@ struct CaptureView: View {
         .frame(width: CapturePanelLayout.width, alignment: .top)
         .background(CaptureDragArea())
         .overlay(alignment: .top) { historyMeasurement }
-        .clipShape(surface)
-        .background {
-            ZStack {
-                VisualEffectBackground(material: .popover, appearanceName: .darkAqua)
-                BezelGlassTint()
-            }
-            .clipShape(surface)
-            .allowsHitTesting(false)
-            .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-            .shadow(color: .black.opacity(0.52), radius: 11, y: 5)
-        }
-        .overlay { surface.strokeBorder(CaptureColor.border, lineWidth: 1).allowsHitTesting(false) }
-        .environment(\.colorScheme, .dark)
+        .bezelGlassSurface(surface)
         .onAppear { isFieldFocused = true }
         .onChange(of: state.isHistoryExpanded) { _, expanded in
             choreographHistory(expanded: expanded)

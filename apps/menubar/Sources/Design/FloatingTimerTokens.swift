@@ -12,5 +12,4 @@ extension PmdrColor {
     static let floatingPause = Color(hex: 0x8A8C93)
     static let floatingControl = Color(hex: 0x22242A)
     static let floatingControlBorder = Color(hex: 0x2C2E34)
-    static let floatingBorder = Color(hex: 0x51535A)
 }

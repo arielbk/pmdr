@@ -7,11 +7,6 @@ enum CaptureFont {
 }
 
 enum CaptureColor {
-    // Capture sits above arbitrary desktop content, including dark editors.
-    static let border = LinearGradient(
-        colors: [Color.white.opacity(0.20), Color.white.opacity(0.13), Color.white.opacity(0.11)],
-        startPoint: .top, endPoint: .bottom
-    )
     static let divider = Color(hex: 0x35373F)
     static let track = Color(hex: 0x4B4D55)
     static let placeholder = Color(hex: 0xA1A3AB)

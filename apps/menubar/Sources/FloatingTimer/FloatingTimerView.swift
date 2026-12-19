@@ -49,13 +49,7 @@ struct FloatingTimerView: View {
                 }
             }
             .background(WindowDragArea())
-            .clipShape(Capsule())
-            .background {
-                Capsule()
-                    .fill(PmdrColor.floatingBorder)
-                    .shadow(color: .black.opacity(0.35), radius: 15, y: 10)
-                    .overlay { Capsule().fill(phase.ground).padding(1) }
-            }
+            .bezelGlassSurface(Capsule())
             .contentShape(Capsule())
             .contextMenu {
                 Button("Hide timer", action: actions.hide)
