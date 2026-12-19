@@ -72,16 +72,15 @@ struct FloatingTimerView: View {
             .environment(\.colorScheme, .dark)
     }
 
+    /// Status only, never an affordance: the dial isn't clickable, so it
+    /// carries no play glyph. Idle already reads from the resting ticks and
+    /// hollow marker. Paused shows bars on the puck, and they give way to the
+    /// real controls once the pill opens.
     @ViewBuilder private var centerGlyph: some View {
-        if phase == .idle || state.model.isBreakReady {
-            Image(systemName: "play.fill")
-                .resizable()
-                .frame(width: 12, height: 14)
-                .offset(x: 2)
-                .foregroundStyle(PmdrColor.floatingSecondary)
-        } else if phase == .paused {
+        if phase == .paused && !expanded {
             pauseBars(width: 3.5, height: 14, gap: 4)
                 .foregroundStyle(PmdrColor.floatingPause)
+                .transition(.opacity)
         }
     }
 
