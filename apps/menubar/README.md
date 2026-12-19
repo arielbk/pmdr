@@ -130,8 +130,9 @@ apps/menubar/
 │       ├── OptimisticTimerStatus.swift # expected Status after start/pause/resume/stop
 │       ├── OverlaySurface.swift # shared dark surface for both floating overlays
 │       ├── PhaseNotifier.swift  # maps poller events to native banners (focus end, break end)
-│       ├── InsightsViewModel.swift # Insights state: range presets, reports, chart data, stale-load guard
-│       ├── WeeklyInsights.swift  # pure Monday-week aggregation for Insights v2: per-week hours/shares, project trends + sparklines
+│       ├── InsightsViewModel.swift # Insights state: week range, Hours/Share, axis labels, stale-load guard
+│       ├── InsightsDateRange.swift # from/to day-key range passed to `pmdr log`
+│       ├── WeeklyInsights.swift  # pure Monday-week aggregation for Insights: per-week hours/shares, project trends + sparklines
 │       ├── ProjectColor.swift    # ProjectColorID palette ids (mirror of the CLI's PROJECT_COLORS) + stable fallback
 │       ├── ProjectsViewModel.swift # Manage projects state: rename/archive/colour/add via CLI, validation, month totals
 │       ├── PmdrClient.swift     # typed Swift client for the `pmdr` CLI
