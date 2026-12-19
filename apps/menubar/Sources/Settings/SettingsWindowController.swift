@@ -19,6 +19,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         super.init()
         window.styleMask = [.titled, .closable]
         window.title = "Settings"
+        // Bezel is dark-only: the title bar blends into the window's ground.
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = SettingsPalette.groundNS
         window.isReleasedWhenClosed = false
         window.delegate = self
     }

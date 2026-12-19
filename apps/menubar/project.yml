@@ -67,6 +67,7 @@ targets:
       - path: Sources/HotkeyManager.swift
       - path: Sources/FloatingTimerPanelController.swift
       - path: Sources/CapturePanel
+      - path: Sources/Settings
       - path: Sources/Design
       - path: Sources/BrandIcon.swift
       - path: Sources/MainMenu.swift

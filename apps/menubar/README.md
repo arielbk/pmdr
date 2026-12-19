@@ -43,6 +43,8 @@ scripts/menubar-gen.sh
 PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/bezel" scripts/menubar-test.sh BezelSnapshotTests
 ```
 
+The Settings window follows [Settings · v2](https://app.paper.design/file/01MA5THZZ61KSGBDJ8280DNJC6/Pa4). To export it, run `PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/bezel" scripts/menubar-test.sh SettingsSnapshotTests`. Offscreen windows are never key, so switches draw in their inactive gray there.
+
 Automatic breaks are off by default. In Settings → Timer, turn on **Start breaks automatically** to start a fresh break when the menu bar app observes focus ending. A break already waiting on launch or more than ten seconds old still waits for you. This Mac preference leaves CLI-only behavior unchanged.
 
 A side-by-side preview build can pass `PMDR_APP_ID=dev.pmdr.bezelpreview` to xcodebuild for independent notification permissions and app preferences. Quit the other copy first. Both use the same CLI session, projects, timer durations and global shortcuts.
@@ -83,14 +85,15 @@ apps/menubar/
 │   │   ├── CapturePanelTokens.swift # capture panel type styles + history motion
 │   │   ├── Bezel.swift          # shared dial and phase palette
 │   │   ├── FloatingTimerTokens.swift # tokens only the floating timer uses
-│   │   └── InsightsTokens.swift # project chart palette + window card surface
+│   │   ├── InsightsTokens.swift # project chart palette + window card surface
+│   │   └── SettingsTokens.swift # Settings window palette, metrics and type
 │   ├── FloatingTimer/
 │   │   └── FloatingTimerView.swift # SwiftUI floating timer: ring, hover controls, project menu
 │   ├── BrandIcon.swift          # Bezel template image + monospaced menu-bar title
 │   ├── HotkeyManager.swift      # Carbon global-hotkey registration + ShortcutRecorderButton
 │   ├── MainMenu.swift           # hidden Edit menu so ⌘C/⌘V work in text fields
 │   ├── Settings/
-│   │   ├── SettingsView.swift   # SwiftUI live-apply form + wrapped shortcut recorder
+│   │   ├── SettingsView.swift   # SwiftUI live-apply cards, cycle strip, sound cards, shortcut recorder
 │   │   └── SettingsWindowController.swift # NSWindow shell hosting SettingsView
 │   ├── Insights/
 │   │   ├── InsightsWindowController.swift # window shell; loads once per open
@@ -110,6 +113,7 @@ apps/menubar/
 │       ├── CountdownTickScheduler.swift # per-second tick aligned to the countdown
 │       ├── HotkeyShortcut.swift  # shortcut/HotkeySettings value types, slots, persistence
 │       ├── SettingsModel.swift   # Settings state: clamping, debounced live-apply writes, shortcut conflicts
+│       ├── CyclePreview.swift    # one focus/break cycle: segments, total, strip widths
 │       ├── LoginItemToggle.swift # cached launch-at-login state, toggled via `pmdr app login`
 │       ├── LoginShellEnvironment.swift # resolves user login-shell PATH for CLI subprocesses
 │       ├── MenuBarIconStyle.swift # Status → phase / dimming / VoiceOver label
