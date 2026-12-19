@@ -16,6 +16,19 @@ enum Bezel {
     static let track = Color(hex: 0x2A2C32)
 }
 
+/// The palette every Bezel window (Settings, Projects, Insights) shares.
+/// Each window's own tokens point here; anything one window alone uses
+/// stays in its tokens file.
+enum BezelWindowPalette {
+    static let ground = Color(hex: 0x17181C)
+    static let card = Color(hex: 0x232429)
+    /// Hairlines on cards (row rules, chart axis) and around fields.
+    static let hairline = Color(hex: 0x35363C)
+    static let ink = Bezel.ink
+    static let secondaryInk = Color(hex: 0xA1A3AB)
+    static let tertiaryInk = Color(hex: 0x7C7E85)
+}
+
 /// Shared tint above the system blur, including the popover chevron.
 struct BezelGlassTint: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency

@@ -89,7 +89,7 @@ apps/menubar/
 │   │   ├── Motion.swift         # animation presets + transitions (see migration brief)
 │   │   ├── OverlaySurfaceModifier.swift # .overlaySurface(): blur + tint + border + shadow
 │   │   ├── CapturePanelTokens.swift # capture panel type styles + history motion
-│   │   ├── Bezel.swift          # shared dial and phase palette
+│   │   ├── Bezel.swift          # shared dial and phase palette, shared window palette
 │   │   ├── FloatingTimerTokens.swift # tokens only the floating timer uses
 │   │   ├── InsightsTokens.swift # Projects/Insights window palette, type, radii, card
 │   │   ├── ProjectColors.swift  # ProjectColorID → colour, swatch order, menu dots

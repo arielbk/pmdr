@@ -4,16 +4,16 @@ import SwiftUI
 /// third row). Both windows are always dark.
 enum WindowPalette {
     /// Insights window ground.
-    static let ground = Color(hex: 0x17181C)
+    static let ground = BezelWindowPalette.ground
     /// Projects window detail pane ground.
     static let detailGround = Color(hex: 0x141518)
     /// Projects window sidebar.
     static let sidebar = Color(hex: 0x101114)
     /// Hairlines inside the Projects window (sidebar edge, actions rule).
     static let divider = Color(hex: 0x212328)
-    static let card = Color(hex: 0x232429)
+    static let card = BezelWindowPalette.card
     /// Hairlines on cards (row rules, chart axis) and around fields.
-    static let hairline = Color(hex: 0x35363C)
+    static let hairline = BezelWindowPalette.hairline
     static let field = Color(hex: 0x1C1D22)
     static let selectedRow = Color(hex: 0x22242A)
     static let buttonBorder = Color(hex: 0x2E3036)
@@ -22,9 +22,9 @@ enum WindowPalette {
     static let tooltip = Color(hex: 0x2E2F36)
     static let tooltipBorder = Color(hex: 0x3E3F46)
 
-    static let ink = Color(hex: 0xEDEDEA)
-    static let secondaryInk = Color(hex: 0xA1A3AB)
-    static let tertiaryInk = Color(hex: 0x7C7E85)
+    static let ink = BezelWindowPalette.ink
+    static let secondaryInk = BezelWindowPalette.secondaryInk
+    static let tertiaryInk = BezelWindowPalette.tertiaryInk
     /// Section labels in the sidebar and archived projects.
     static let quietInk = Color(hex: 0x55575D)
 }

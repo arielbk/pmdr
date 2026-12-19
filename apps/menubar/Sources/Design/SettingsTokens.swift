@@ -4,12 +4,12 @@ import SwiftUI
 /// The Settings window's Bezel palette and metrics (Paper: Settings · v2).
 /// The window is always dark, like the rest of Bezel.
 enum SettingsPalette {
-    static let ground = Color(hex: 0x17181C)
-    static let card = Color(hex: 0x232429)
-    static let hairline = Color(hex: 0x35363C)
-    static let text = Bezel.ink
-    static let secondaryText = Color(hex: 0xA1A3AB)
-    static let tertiaryText = Color(hex: 0x7C7E85)
+    static let ground = BezelWindowPalette.ground
+    static let card = BezelWindowPalette.card
+    static let hairline = BezelWindowPalette.hairline
+    static let text = BezelWindowPalette.ink
+    static let secondaryText = BezelWindowPalette.secondaryInk
+    static let tertiaryText = BezelWindowPalette.tertiaryInk
     /// Fill behind the sound cards' play buttons.
     static let control = Color(hex: 0x3A3B42)
     static let focus = Bezel.amber
