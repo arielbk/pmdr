@@ -1,14 +1,24 @@
+<img src="design/brand/pmdr-app-icon.svg" width="72" alt="pmdr app icon: an amber countdown arc on a dark tile">
+
 # pmdr
 
-<p align="center">
-  <img src="design/brand/pmdr-app-icon.svg" width="144" alt="pmdr app icon: an amber countdown arc on a dark tile">
+**Let it go. It's kept.**
+
+pmdr is a focus timer that keeps a log. When a thought shows up mid-focus (a todo, an idea, the thing someone just asked you for), press a shortcut, type it, hit Return, and you're back. pmdr stamps the note with the minute, the session, the project and the phase, and holds on to it.
+
+pmdr never sorts your notes, reminds you about them, or asks you to file them. That's your agent's job. At the end of the day it reads everything you captured as clean JSON, each note pinned to the moment it happened, and can turn it into todos, follow-ups or a summary of what got done.
+
+<p>
+  <img src="design/screenshots/hero.png" width="820" alt="The pmdr capture panel mid-focus with a note being typed, the floating timer counting down, and the same note as JSON from pmdr log --json">
 </p>
 
-A pomodoro timer for people who live in the terminal, and for the agents working next to them. One session, many ways to drive it: start it from a shell, pause it with a hotkey, glance at it in the menubar, jot a thought down mid-focus without breaking flow, and let your coding agent ask what you have been working on.
+## How it works
 
-<p align="center">
-  <img src="design/screenshots/popover.png" width="300" alt="The pmdr menubar popover mid-focus: a dial counting down, the project name, and Pause and Stop buttons">
-</p>
+1. **Focus.** Start a session from the menubar, a hotkey or `pmdr start`. A ring empties as the time runs down.
+2. **Drop it.** Something comes up. <kbd>⌃⌥⌘N</kbd>, type, <kbd>Return</kbd>. No fields, no tags, no prompts. The panel closes and you're back in focus.
+3. **Plug in.** Your agent reads the day with `pmdr log --json`. pmdr collects; what happens to the notes is up to whatever you plug in.
+
+Terminal and menubar share one session, so you can start it in a shell, pause it with a hotkey, and glance at it in the menubar.
 
 ## Install
 
@@ -17,58 +27,74 @@ npm install -g @arielbk/pmdr
 pmdr setup
 ```
 
-`pmdr setup` installs the macOS menubar app, offers to launch it at login, and adds the [agent skill](#for-agents) if you have a coding agent on the machine. Every setting already has a sensible default, so setup has no questions about durations or goals.
+`pmdr setup` installs the macOS menubar app, offers to launch it at login, and adds the [agent skill](#for-agents) if you have a coding agent on the machine. Every setting has a sensible default, so setup has no questions about durations or goals.
 
 **Requirements:** Node 18+. The menubar app needs macOS 14 or later.
 
-### Upgrading
+## For agents
+
+pmdr is built to be driven by coding agents as much as by people. Every command is scriptable, the commands that report something take `--json`, and nothing waits on a TTY.
+
+This repo ships an [agent skill](skills/pmdr-cli/SKILL.md) that teaches Claude Code, and any other agent that reads `SKILL.md` files, to use it:
 
 ```sh
-npm install -g @arielbk/pmdr@latest
-pmdr app install          # move the menubar app to the version the CLI ships
-npx skills update pmdr-cli
+npx skills add arielbk/pmdr
 ```
 
-`pmdr app status` tells you whether the installed app is up to date.
+Then ask things like "start a pomodoro on the billing bug", "what did I get done last week", or "go through today's notes and turn the todos into issues".
+
+Each note in `pmdr log --json` carries what an agent needs to make sense of it:
+
+```json
+{ "text": "Ask Dana when the release is cut", "at": 1797689100000,
+  "project": "api", "phase": "focus", "sessionId": "2bfbbfee-…" }
+```
+
+Two ways to plug in:
+
+- **End of day.** `pmdr log --json --from 2026-12-19` returns every session and note in the range (inclusive, `YYYY-MM-DD`).
+- **As it happens.** Notes are appended to `~/.local/state/pmdr/notes.jsonl`, so a background agent can tail the file and pick each one up as it lands.
+
+The skill is pinned to the commit it was fetched from, so run `npx skills update pmdr-cli` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
 
 ## The menubar app
 
 The app lives in the menubar only, with no Dock icon. The menubar shows a ring that empties as the phase runs down, and the time left.
 
+<p>
+  <img src="design/screenshots/popover.png" width="260" alt="The pmdr menubar popover mid-focus: a dial counting down, the project name, and Pause and Stop buttons">
+</p>
+
 - **Popover.** Click the menubar item to see the dial, pick a project, and start, pause or stop. The dots at the top track your progress towards the long break.
+- **Capture panel.** Summon it from anywhere, type whatever is on your mind, press Return. Today's notes are listed underneath.
 - **Floating timer.** A small dial that stays above your windows. Hover over it for the countdown and controls; right-click to hide it.
-- **Notes.** Summon the capture panel from anywhere, type whatever is on your mind, and press Return. It is stamped with the time and the current session. pmdr only collects; reading notes back is your agent's job.
-- **Projects.** Rename projects, give them a colour, and archive the ones you are done with.
+- **Projects.** Rename projects, give them a colour, and archive the ones you're done with.
 - **Insights.** Focus time per week, stacked by project, over 4 weeks, 12 weeks or 6 months.
 - **Settings.** Durations, the cycle until the long break, sounds, automatic breaks, launch at login, and the shortcuts below.
 
-<p align="center">
-  <img src="design/screenshots/notes.png" width="480" alt="The note capture panel with two of today's notes listed underneath">
-</p>
-
-<p align="center">
-  <img src="design/screenshots/insights.png" width="640" alt="The Insights window: weekly focus hours stacked by project, with a trend row per project">
-</p>
-
 | Shortcut | Does                                                         |
 | -------- | ------------------------------------------------------------ |
+| ⌃⌥⌘N     | Open or close the capture panel                              |
 | ⌥⌘↩      | Start, pause or resume (opens the popover to pick a project) |
-| ⌃⌥⌘N     | Open or close the note capture panel                         |
 | ⌃⌥⌘P     | Show or hide the floating timer                              |
 
 All three can be changed in Settings.
+
+<p>
+  <img src="design/screenshots/insights.png" width="640" alt="The Insights window: weekly focus hours stacked by project, with a trend row per project">
+</p>
 
 ## The CLI
 
 ```sh
 pmdr                # set up, attach to the running session, or start one
 pmdr start          # start a focus session (--project NAME)
+pmdr note "..."     # capture a timestamped note against the current session
 pmdr status         # current session, human-readable
 pmdr status --json  # current session, for scripts, the menubar and agents
 pmdr pause
 pmdr resume
 pmdr stop
-pmdr note "..."     # capture a timestamped note against the current session
 pmdr today          # today's sessions
 pmdr log            # sessions and notes over a date range (--from/--to, inclusive)
 pmdr project ...    # add, rename, colour and archive projects
@@ -93,19 +119,9 @@ Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start th
 
 `pmdr serve` listens on port `7777` by default (`--port` to change it). Open `http://<machine-name>.local:<port>` from another device on the same network to see the live status.
 
-## For agents
-
-pmdr is built to be driven by coding agents as much as by people. This repo ships an [agent skill](skills/pmdr-cli/SKILL.md) that teaches Claude Code, and any other agent that reads `SKILL.md` files, to drive the timer: "start a pomodoro on the billing bug", "what did I get done last week", "what did I note down during that session".
-
-```sh
-npx skills add arielbk/pmdr
-```
-
-The skill is pinned to the commit it was fetched from, so run `npx skills update pmdr-cli` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
-
 ## Integrations
 
-`pmdr status --json` is the whole integration surface. There is no daemon and no socket: a status bar, prompt or widget polls the command (or watches `~/.local/state/pmdr/state.json`) and renders from the payload. For tmux it is one line:
+`pmdr status --json` is the whole integration surface for status displays. There is no daemon and no socket: a status bar, prompt or widget polls the command (or watches `~/.local/state/pmdr/state.json`) and renders from the payload. For tmux it is one line:
 
 ```tmux
 set -g status-right '#(pmdr status)'
@@ -113,7 +129,7 @@ set -g status-right '#(pmdr status)'
 
 [INTEGRATIONS.md](INTEGRATIONS.md) covers the payload fields, the drift-free rendering rule, when to poll, and a fuller tmux setup.
 
-## The menubar app from the CLI
+## Managing the menubar app
 
 The npm package ships the built menubar app, so one global install carries both:
 
@@ -131,6 +147,25 @@ pmdr app uninstall        # remove the app and its launch-at-login item
 If you skipped `pmdr setup`, the first time you run plain `pmdr` in an interactive terminal with the app missing or out of date, it offers to install it. Decline once and it never asks again. The offer never appears without a TTY or for `--json` invocations, so scripts and agents are never blocked by it.
 
 Everything is per-user, so nothing needs `sudo`. `pmdr app install` is idempotent: it only replaces an older app, quits it first, and swaps the new one in atomically. These commands are macOS only.
+
+### Upgrading
+
+```sh
+npm install -g @arielbk/pmdr@latest
+pmdr app install          # move the menubar app to the version the CLI ships
+npx skills update pmdr-cli
+```
+
+## Where this is going
+
+pmdr's job stays the same: collect, never get in the way, and be easy to plug into. What's being explored next:
+
+- **A live note stream.** `pmdr note --follow --json`, one stamped line per note, as a clean contract for background agents instead of tailing a file.
+- **A day view.** The day's sessions on a timeline with each note pinned where it happened.
+- **Agent access over MCP**, for agents that don't shell out.
+- **macOS Focus**, so a pmdr session can quiet your notifications.
+- **An iPhone companion** for capturing away from the desk.
+- **Shareable focus status.** Let teammates see that you're heads-down. Presence only, never notes.
 
 ## Contributing
 
