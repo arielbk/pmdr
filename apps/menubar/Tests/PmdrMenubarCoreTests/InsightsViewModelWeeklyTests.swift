@@ -112,12 +112,54 @@ final class InsightsViewModelWeeklyTests: XCTestCase {
         XCTAssertEqual(model.weekly?.isEmpty, true)
     }
 
+    func test_axisLabels_everyFourthWeek_plusNow_andTheHoveredWeek() async throws {
+        let (now, calendar) = try wednesdayClock()
+        let model = InsightsViewModel(loadLog: { _ in sampleLog() }, now: { now }, calendar: calendar)
+        await model.loadWeekly().value
+
+        let resting = model.weekAxisLabels(hovered: nil)
+        XCTAssertEqual(resting.count, 12)
+        XCTAssertEqual(resting.compactMap { $0?.text }, ["25 May", "22 Jun", "20 Jul", "Now"])
+        XCTAssertEqual(resting[11], InsightsAxisLabel(text: "Now", isEmphasized: false))
+
+        let hovered = model.weekAxisLabels(hovered: 10)
+        XCTAssertEqual(hovered[10], InsightsAxisLabel(text: "3 Aug", isEmphasized: true))
+        XCTAssertEqual(hovered.compactMap { $0?.text }, ["25 May", "22 Jun", "20 Jul", "3 Aug", "Now"])
+
+        // A regular label next to the hovered week steps aside.
+        let crowded = model.weekAxisLabels(hovered: 7)
+        XCTAssertNil(crowded[8])
+        XCTAssertEqual(crowded[7]?.isEmphasized, true)
+
+        XCTAssertEqual(model.weekAxisLabels(hovered: 11)[11], InsightsAxisLabel(text: "Now", isEmphasized: true))
+    }
+
+    func test_axisLabels_fourWeeks_labelsEveryWeek() async throws {
+        let (now, calendar) = try wednesdayClock()
+        let model = InsightsViewModel(loadLog: { _ in sampleLog() }, now: { now }, calendar: calendar)
+        await model.loadWeekly().value
+        model.weekRange = .fourWeeks
+
+        XCTAssertEqual(model.weekAxisLabels(hovered: nil).compactMap { $0?.text }, ["20 Jul", "27 Jul", "3 Aug", "Now"])
+    }
+
+    func test_weekTooltip_titleTotalAndSharesLargestFirst() async throws {
+        let (now, calendar) = try wednesdayClock()
+        let model = InsightsViewModel(loadLog: { _ in sampleLog() }, now: { now }, calendar: calendar)
+        await model.loadWeekly().value
+
+        let week = try XCTUnwrap(model.weekly?.weeks[10])
+        XCTAssertEqual(model.weekTitle(week), "Week of 3 Aug")
+        XCTAssertEqual(week.projectsByShare.map(\.project), ["pmdr", "learning"])
+        XCTAssertEqual(model.weekly?.maxWeekMs, 14_400_000)
+    }
+
     func test_formatting() {
         XCTAssertEqual(InsightsViewModel.hours(0), "0h")
         XCTAssertEqual(InsightsViewModel.hours(12), "12h")
         XCTAssertEqual(InsightsViewModel.hours(4.46), "4.5h")
-        XCTAssertEqual(InsightsViewModel.hoursChange(1.5), "+1.5h")
-        XCTAssertEqual(InsightsViewModel.hoursChange(-2), "−2h")
+        XCTAssertEqual(InsightsViewModel.hoursChange(1.5), "↑ 1.5h")
+        XCTAssertEqual(InsightsViewModel.hoursChange(-2), "↓ 2h")
         XCTAssertEqual(InsightsViewModel.hoursChange(0.01), "±0h")
     }
 }

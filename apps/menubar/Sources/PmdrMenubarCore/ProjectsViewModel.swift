@@ -39,6 +39,9 @@ public final class ProjectsViewModel {
     public private(set) var renamingProject: String?
     public var renameDraft = ""
 
+    /// The project shown in the detail pane (Projects v2).
+    public private(set) var selectedProjectName: String?
+
     public var newProjectName = ""
     public private(set) var isAdding = false
 
@@ -77,6 +80,21 @@ public final class ProjectsViewModel {
 
     public var archivedCount: Int { projects.filter(\.archived).count }
 
+    /// Sidebar "Active" section, in CLI order.
+    public var activeProjects: [ProjectRecord] { projects.filter { !$0.archived } }
+    /// Sidebar "Archived" section, in CLI order.
+    public var archivedProjects: [ProjectRecord] { projects.filter(\.archived) }
+
+    public var selectedProject: ProjectRecord? {
+        projects.first { $0.name == selectedProjectName }
+    }
+
+    /// What the detail pane's name field shows for `project`: the draft while
+    /// it's being edited, otherwise the stored name.
+    public func nameDraft(for project: String) -> String {
+        renamingProject == project ? renameDraft : project
+    }
+
     /// Placeholder shown instead of the list; nil when rows are visible.
     public var emptyMessage: String? {
         guard hasLoaded, visibleProjects.isEmpty else { return nil }
@@ -104,9 +122,9 @@ public final class ProjectsViewModel {
         Double(monthFocusMs[project] ?? 0) / 3_600_000
     }
 
-    /// "4h this month", "1.5h this month".
+    /// "4h this month", "31h 15m this month".
     public func monthSummary(for project: String) -> String {
-        "\(InsightsViewModel.hours(monthHours(for: project))) this month"
+        "\(InsightsViewModel.duration(monthFocusMs[project] ?? 0)) this month"
     }
 
     // MARK: - Loading
@@ -119,6 +137,7 @@ public final class ProjectsViewModel {
             let fetched = try await client.listProjects(includeArchived: true)
             guard generation == refreshGeneration else { return }
             projects = fetched
+            if selectedProject == nil { selectDefault() }
             hasLoaded = true
             isLoading = false
             onProjectsChanged(fetched)
@@ -170,16 +189,58 @@ public final class ProjectsViewModel {
     /// keeps the old name.
     public func commitRename() async {
         guard let original = renamingProject else { return }
-        let newName = trimmed(renameDraft)
+        let draft = renameDraft
         cancelRename()
+        await rename(original, to: draft)
+    }
+
+    // MARK: - Selection (sidebar + detail pane)
+
+    /// Shows `name` in the detail pane, its name field ready to edit. A rename
+    /// still pending on the previous project is committed first.
+    public func select(_ name: String?) async {
+        let pending = renamingProject.map { ($0, renameDraft) }
+        selectedProjectName = name
+        if let name { beginRename(name) } else { cancelRename() }
+        if let (original, draft) = pending, original != name {
+            await rename(original, to: draft)
+        }
+    }
+
+    /// Return in the detail pane's name field: renames the selected project
+    /// and keeps it selected under its new name (or its old one on failure).
+    public func commitSelectedName() async {
+        await commitRename()
+        if let name = selectedProjectName { beginRename(name) }
+    }
+
+    private func selectDefault() {
+        let name = activeProjects.first?.name ?? projects.first?.name
+        selectedProjectName = name
+        if let name { beginRename(name) } else { cancelRename() }
+    }
+
+    private func rename(_ original: String, to draft: String) async {
+        let newName = trimmed(draft)
         guard !newName.isEmpty, newName != original else { return }
         if let message = validationMessage(for: newName, excluding: original) {
             errorMessage = message
             return
         }
         errorMessage = nil
+        let wasSelected = selectedProjectName == original
         replaceLocally(original) { ProjectRecord(name: newName, archived: $0.archived, createdAt: $0.createdAt, color: $0.color) }
+        if wasSelected { selectedProjectName = newName }
         await mutate(newName) { try await $0.renameProject(original, to: newName) }
+        // The refresh may have fallen back to the default selection while
+        // the new name was missing; settle on whichever name now exists.
+        if wasSelected {
+            if projects.contains(where: { $0.name == newName }) {
+                selectedProjectName = newName
+            } else if projects.contains(where: { $0.name == original }) {
+                selectedProjectName = original
+            }
+        }
     }
 
     // MARK: - Archive
@@ -222,13 +283,17 @@ public final class ProjectsViewModel {
         errorMessage = nil
         isAdding = true
         defer { isAdding = false }
+
+        var added = false
         do {
             try await client.addProject(name)
             newProjectName = ""
+            added = true
         } catch {
             errorMessage = ClientFailure(error).message
         }
         await refresh()
+        if added, projects.contains(where: { $0.name == name }) { await select(name) }
     }
 
     // MARK: - Helpers

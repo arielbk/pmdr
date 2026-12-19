@@ -58,6 +58,13 @@ public struct InsightsWeek: Equatable, Sendable, Identifiable {
     public func share(for project: String) -> Double {
         projects.first { $0.project == project }?.share ?? 0
     }
+
+    /// The week's projects largest share first (hover tooltip order).
+    public var projectsByShare: [InsightsWeekProject] {
+        projects.enumerated()
+            .sorted { $0.element.totalMs != $1.element.totalMs ? $0.element.totalMs > $1.element.totalMs : $0.offset < $1.offset }
+            .map(\.element)
+    }
 }
 
 /// A project row: last week vs the week before, plus a 12-week sparkline.
@@ -109,6 +116,8 @@ public struct WeeklyInsights: Equatable, Sendable {
     public var totalMs: Int { weeks.reduce(0) { $0 + $1.totalMs } }
     public var totalHours: Double { Double(totalMs) / 3_600_000 }
     public var isEmpty: Bool { totalMs == 0 }
+    /// The busiest displayed week: the Hours chart's full height.
+    public var maxWeekMs: Int { weeks.map(\.totalMs).max() ?? 0 }
 
     /// Every week's segments in stacking order, valued by `mode`.
     public func segments(_ mode: InsightsValueMode) -> [InsightsWeekSegment] {
