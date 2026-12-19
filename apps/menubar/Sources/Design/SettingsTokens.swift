@@ -39,6 +39,5 @@ enum SettingsFont {
     static let row = Font.system(size: 13)
     static let value = Font.system(size: 13, weight: .medium).monospacedDigit()
     static let caption = Font.system(size: 11)
-    /// Geist Mono in the design; SF Mono stands in since the app bundles no fonts.
-    static let captionMono = Font.system(size: 11, design: .monospaced)
+    static let captionMono = BezelFont.mono(size: 11)
 }

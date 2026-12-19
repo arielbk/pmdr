@@ -39,6 +39,8 @@ targets:
           - "PmdrMenubarCore/**"
       - path: Resources/Assets.xcassets
         buildPhase: resources
+      - path: Resources/Fonts
+        buildPhase: resources
     dependencies:
       - target: PmdrMenubarCore
         embed: true
