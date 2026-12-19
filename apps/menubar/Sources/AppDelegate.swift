@@ -123,7 +123,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
 
     private func showManageProjects() {
         if manageProjectsController == nil {
-            manageProjectsController = ManageProjectsWindowController(client: client) { [weak self] projects in
+            let client = self.client!
+            manageProjectsController = ManageProjectsWindowController(
+                client: client,
+                loadLog: { range in try await client.log(from: range.from, to: range.to) },
+                openInsights: { [weak self] in self?.open(.insights) }
+            ) { [weak self] projects in
                 self?.model.replaceProjects(projects)
             }
         }
@@ -133,9 +138,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     private func showInsights() {
         if insightsController == nil {
             let client = self.client!
-            insightsController = InsightsWindowController { range in
-                try await client.log(from: range.from, to: range.to)
-            }
+            let model = self.model!
+            insightsController = InsightsWindowController(
+                loadLog: { range in try await client.log(from: range.from, to: range.to) },
+                colorFor: { model.colorID(for: $0) }
+            )
         }
         insightsController?.show()
     }

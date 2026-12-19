@@ -329,6 +329,102 @@ final class ProjectsViewModelTests: XCTestCase {
         XCTAssertFalse(model.isAdding)
     }
 
+    // MARK: Selection (Projects v2 sidebar + detail)
+
+    func test_refresh_selectsTheFirstActiveProject_andSplitsSections() async {
+        let client = StubProjects([project("Old", archived: true), project("Alpha"), project("Beta")])
+        let model = ProjectsViewModel(client: client)
+
+        await model.refresh()
+
+        XCTAssertEqual(model.selectedProjectName, "Alpha")
+        XCTAssertEqual(model.selectedProject?.name, "Alpha")
+        XCTAssertEqual(model.activeProjects.map(\.name), ["Alpha", "Beta"])
+        XCTAssertEqual(model.archivedProjects.map(\.name), ["Old"])
+        XCTAssertEqual(model.nameDraft(for: "Alpha"), "Alpha")
+    }
+
+    func test_refresh_keepsAnExistingSelection() async {
+        let client = StubProjects([project("Alpha"), project("Beta")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        await model.select("Beta")
+        await model.refresh()
+
+        XCTAssertEqual(model.selectedProjectName, "Beta")
+    }
+
+    func test_select_commitsAPendingRename_ofThePreviousProject() async {
+        let client = StubProjects([project("Alpha"), project("Beta")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.renameDraft = "Gamma"
+        await model.select("Beta")
+
+        XCTAssertEqual(model.selectedProjectName, "Beta")
+        XCTAssertEqual(model.nameDraft(for: "Beta"), "Beta")
+        XCTAssertEqual(model.projects.map(\.name), ["Gamma", "Beta"])
+        let calls = await client.calls
+        XCTAssertTrue(calls.contains(.rename("Alpha", "Gamma")))
+    }
+
+    func test_commitSelectedName_followsTheRenamedProject() async {
+        let client = StubProjects([project("Alpha"), project("Beta")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.renameDraft = "  Alpha 2 "
+        await model.commitSelectedName()
+
+        XCTAssertEqual(model.selectedProjectName, "Alpha 2")
+        XCTAssertEqual(model.nameDraft(for: "Alpha 2"), "Alpha 2")
+        XCTAssertEqual(model.projects.map(\.name), ["Alpha 2", "Beta"])
+    }
+
+    func test_commitSelectedName_failure_keepsTheOriginalSelected() async {
+        let client = StubProjects([project("Alpha"), project("Beta")])
+        await client.fail(.nonZeroExit(code: 1, stderr: "nope"))
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+        await model.select("Beta")
+
+        model.renameDraft = "Gamma"
+        await model.commitSelectedName()
+
+        XCTAssertEqual(model.errorMessage, "nope")
+        XCTAssertEqual(model.selectedProjectName, "Beta")
+        XCTAssertEqual(model.nameDraft(for: "Beta"), "Beta")
+    }
+
+    func test_addProject_selectsTheNewProject() async {
+        let client = StubProjects([project("Alpha")])
+        let model = ProjectsViewModel(client: client)
+        await model.refresh()
+
+        model.newProjectName = "Gamma"
+        await model.addProject()
+
+        XCTAssertEqual(model.selectedProjectName, "Gamma")
+    }
+
+    func test_monthSummary_usesHoursAndMinutes() async throws {
+        let model = ProjectsViewModel(
+            client: StubProjects([project("pmdr")]),
+            loadLog: { range in
+                LogResult(
+                    from: range.from, to: range.to,
+                    days: [LogDay(date: range.from, groups: [LogGroup(project: "pmdr", pomodoros: 75, totalMs: 112_500_000)], total: LogTotal(pomodoros: 75, totalMs: 112_500_000))],
+                    total: LogTotal(pomodoros: 75, totalMs: 112_500_000)
+                )
+            }
+        )
+        await model.refresh()
+        XCTAssertEqual(model.monthSummary(for: "pmdr"), "31h 15m this month")
+        XCTAssertEqual(model.monthSummary(for: "other"), "0m this month")
+    }
+
     func test_refreshFailure_surfacesAnError() async {
         let client = StubProjects([])
         await client.failList(.binaryNotFound)

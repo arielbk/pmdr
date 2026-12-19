@@ -335,6 +335,40 @@ public final class InsightsViewModel {
         }
     }
 
+    /// "Focus by week" axis, one slot per displayed week (nil = no label).
+    /// 4 weeks labels every week. Longer ranges label every fourth week from
+    /// the oldest, plus "Now" under the current week and the hovered week's
+    /// date (emphasized); a regular label beside either steps aside.
+    public func weekAxisLabels(hovered: Int?) -> [InsightsAxisLabel?] {
+        guard let weeks = weekly?.weeks, !weeks.isEmpty else { return [] }
+        let last = weeks.count - 1
+        let everyWeek = weeks.count <= 4
+        let formatter = Self.axisFormatter(calendar)
+        return weeks.indices.map { index -> InsightsAxisLabel? in
+            let emphasized = index == hovered
+            if index == last { return InsightsAxisLabel(text: "Now", isEmphasized: emphasized) }
+            let text = formatter.string(from: weeks[index].start)
+            if emphasized || everyWeek { return InsightsAxisLabel(text: text, isEmphasized: emphasized) }
+            guard index.isMultiple(of: 4) else { return nil }
+            let crowded = index == last - 1 || hovered.map { abs($0 - index) == 1 } == true
+            return crowded ? nil : InsightsAxisLabel(text: text, isEmphasized: false)
+        }
+    }
+
+    /// Hover tooltip heading: "Week of 8 Dec".
+    public func weekTitle(_ week: InsightsWeek) -> String {
+        "Week of \(Self.axisFormatter(calendar).string(from: week.start))"
+    }
+
+    private static func axisFormatter(_ calendar: Calendar) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "d MMM"
+        return formatter
+    }
+
     /// Fetch the weekly range. The v2 window calls this on every open.
     @discardableResult
     public func loadWeekly() -> Task<Void, Never> {
@@ -401,11 +435,11 @@ public final class InsightsViewModel {
         return String(format: "%.1fh", rounded)
     }
 
-    /// Week-over-week change: "+1.5h", "−2h", "±0h".
+    /// Week-over-week change: "↑ 1.5h", "↓ 2h", "±0h".
     public static func hoursChange(_ delta: Double) -> String {
         let rounded = (delta * 10).rounded() / 10
         if rounded == 0 { return "±0h" }
-        return (rounded > 0 ? "+" : "−") + hours(abs(rounded))
+        return (rounded > 0 ? "↑ " : "↓ ") + hours(abs(rounded))
     }
 
     public static func duration(_ milliseconds: Int) -> String {
@@ -419,5 +453,17 @@ public final class InsightsViewModel {
 
     public static func percent(_ share: Double) -> String {
         "\(Int((share * 100).rounded()))%"
+    }
+}
+
+/// One "Focus by week" axis label.
+public struct InsightsAxisLabel: Equatable, Sendable {
+    public let text: String
+    /// The hovered week's label, drawn brighter.
+    public let isEmphasized: Bool
+
+    public init(text: String, isEmphasized: Bool) {
+        self.text = text
+        self.isEmphasized = isEmphasized
     }
 }

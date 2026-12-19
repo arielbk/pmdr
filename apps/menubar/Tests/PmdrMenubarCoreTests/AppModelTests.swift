@@ -75,7 +75,7 @@ private actor StubCommands: PmdrCommanding {
 
     func listProjects(includeArchived: Bool) async throws -> [ProjectRecord] {
         calls.append(.listProjects)
-        return projects
+        return includeArchived ? projects : projects.filter { !$0.archived }
     }
 
     func config() async throws -> PmdrConfig {
@@ -265,6 +265,19 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.colorID(for: "blog"), ProjectColorID.resolved(stored: nil, projectName: "blog"))
         XCTAssertEqual(model.currentProjectColor, .sage)
         XCTAssertEqual(model.displayProjectColor, .sage)
+    }
+
+    func test_archived_projects_keep_their_colour_but_stay_out_of_pickers() async throws {
+        let model = makeModel()
+        await commands.set(projects: [
+            project("pmdr"),
+            ProjectRecord(name: "thesis", archived: true, createdAt: "2026-01-01", color: "rose"),
+        ])
+
+        try await model.refresh()
+
+        XCTAssertEqual(model.visibleProjects.map(\.name), ["pmdr"])
+        XCTAssertEqual(model.colorID(for: "thesis"), .rose, "Insights still draws archived projects")
     }
 
     func test_current_project_colour_prefers_the_status_payload() async throws {

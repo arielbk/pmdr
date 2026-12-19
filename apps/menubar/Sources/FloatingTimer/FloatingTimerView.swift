@@ -118,36 +118,33 @@ struct FloatingTimerView: View {
     private var projectPicker: some View {
         Menu {
             ForEach(state.projects, id: \.self) { name in
-                Button {
-                    state.choose(name)
-                } label: {
-                    if name == state.selectedProject {
-                        Label(name, systemImage: "checkmark")
-                    } else {
+                Toggle(isOn: Binding(get: { name == state.selectedProject },
+                                     set: { _ in state.choose(name) })) {
+                    Label {
                         Text(name)
+                    } icon: {
+                        Image(nsImage: state.model.colorID(for: name).menuImage)
                     }
                 }
             }
             Divider()
-            Button {
-                state.choose(nil)
-            } label: {
-                if !state.model.isIdle && state.selectedProject == nil {
-                    Label("None", systemImage: "checkmark")
-                } else {
-                    Text("None")
-                }
-            }
+            Toggle("None", isOn: Binding(get: { !state.model.isIdle && state.selectedProject == nil },
+                                         set: { _ in state.choose(nil) }))
             Button("New project…") { state.beginAddingProject() }
         } label: {
-            Text(state.projectName)
-                .font(.system(size: 12))
-                .minimumScaleFactor(0.95)
-                .foregroundStyle(PmdrColor.floatingSecondary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 16)
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                if let color = state.model.displayProjectColor {
+                    ProjectDot(color: color, size: 6)
+                }
+                Text(state.projectName)
+                    .font(.system(size: 12))
+                    .minimumScaleFactor(0.95)
+                    .foregroundStyle(PmdrColor.floatingSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 16)
+            .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

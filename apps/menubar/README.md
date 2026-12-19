@@ -45,6 +45,12 @@ PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/bezel" scripts/menubar-test.sh
 
 The Settings window follows [Settings · v2](https://app.paper.design/file/01MA5THZZ61KSGBDJ8280DNJC6/Pa4). To export it, run `PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/bezel" scripts/menubar-test.sh SettingsSnapshotTests`. Offscreen windows are never key, so switches draw in their inactive gray there.
 
+The Projects and Insights windows follow the third row of [Bezel · Windows](https://app.paper.design/file/01MA5THZZ61KSGBDJ8280DNJC6/Pa4). To export them, plus the popover and floating timer in a project colour:
+
+```sh
+PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/windows" scripts/menubar-test.sh WindowsSnapshotTests
+```
+
 Automatic breaks are off by default. In Settings → Timer, turn on **Start breaks automatically** to start a fresh break when the menu bar app observes focus ending. A break already waiting on launch or more than ten seconds old still waits for you. This Mac preference leaves CLI-only behavior unchanged.
 
 A side-by-side preview build can pass `PMDR_APP_ID=dev.pmdr.bezelpreview` to xcodebuild for independent notification permissions and app preferences. Quit the other copy first. Both use the same CLI session, projects, timer durations and global shortcuts.
@@ -85,8 +91,10 @@ apps/menubar/
 │   │   ├── CapturePanelTokens.swift # capture panel type styles + history motion
 │   │   ├── Bezel.swift          # shared dial and phase palette
 │   │   ├── FloatingTimerTokens.swift # tokens only the floating timer uses
-│   │   ├── InsightsTokens.swift # project chart palette + window card surface
-│   │   └── SettingsTokens.swift # Settings window palette, metrics and type
+│   │   ├── InsightsTokens.swift # Projects/Insights window palette, type, radii, card
+│   │   ├── ProjectColors.swift  # ProjectColorID → colour, swatch order, menu dots
+│   │   ├── SettingsTokens.swift # Settings window palette, metrics and type
+│   │   └── BezelFont.swift      # bundled Geist Mono, SF Mono fallback
 │   ├── FloatingTimer/
 │   │   └── FloatingTimerView.swift # SwiftUI floating timer: ring, hover controls, project menu
 │   ├── BrandIcon.swift          # Bezel template image + monospaced menu-bar title
@@ -97,10 +105,10 @@ apps/menubar/
 │   │   └── SettingsWindowController.swift # NSWindow shell hosting SettingsView
 │   ├── Insights/
 │   │   ├── InsightsWindowController.swift # window shell; loads once per open
-│   │   └── InsightsView.swift   # SwiftUI + Swift Charts: ranges, summary, daily bars, project mix
+│   │   └── InsightsView.swift   # weekly stacked bars (Hours/Share), hover tooltip, project trend rows
 │   ├── ManageProjects/
-│   │   ├── ManageProjectsWindowController.swift # window shell; re-lists on open
-│   │   └── ManageProjectsView.swift # SwiftUI List: inline rename, archive, add
+│   │   ├── ManageProjectsWindowController.swift # window shell + dark Bezel chrome; re-lists on open
+│   │   └── ManageProjectsView.swift # sidebar (Active/Archived/New) + detail: rename, colour, archive
 │   ├── WindowPresentation.swift # frame autosave + bring-to-front from the accessory app
 │   ├── CapturePanel/
 │   │   ├── CapturePanelController.swift # thin NSPanel shell: keyability, spaces, position, resize
