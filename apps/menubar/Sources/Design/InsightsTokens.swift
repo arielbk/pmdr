@@ -1,39 +1,71 @@
-import AppKit
 import SwiftUI
 
-/// Categorical project colors for Insights charts. Indexed by
-/// `InsightsViewModel.colorIndex(for:)` — the range-wide order — so a project
-/// keeps its color when the chart is filtered.
-enum ProjectPalette {
-    static let colors: [Color] = [
-        Color(nsColor: .systemBlue),
-        Color(nsColor: .systemPurple),
-        Color(nsColor: .systemTeal),
-        Color(nsColor: .systemOrange),
-        Color(nsColor: .systemPink),
-        Color(nsColor: .systemIndigo),
-        Color(nsColor: .systemGreen),
-        Color(nsColor: .systemBrown),
-    ]
+/// Palette for the Projects and Insights windows (Paper: Bezel · Windows,
+/// third row). Both windows are always dark.
+enum WindowPalette {
+    /// Insights window ground.
+    static let ground = Color(hex: 0x17181C)
+    /// Projects window detail pane ground.
+    static let detailGround = Color(hex: 0x141518)
+    /// Projects window sidebar.
+    static let sidebar = Color(hex: 0x101114)
+    /// Hairlines inside the Projects window (sidebar edge, actions rule).
+    static let divider = Color(hex: 0x212328)
+    static let card = Color(hex: 0x232429)
+    /// Hairlines on cards (row rules, chart axis) and around fields.
+    static let hairline = Color(hex: 0x35363C)
+    static let field = Color(hex: 0x1C1D22)
+    static let selectedRow = Color(hex: 0x22242A)
+    static let buttonBorder = Color(hex: 0x2E3036)
+    static let linkUnderline = Color(hex: 0x3A3C42)
+    static let hoveredWeek = Color(hex: 0x2C2D33)
+    static let tooltip = Color(hex: 0x2E2F36)
+    static let tooltipBorder = Color(hex: 0x3E3F46)
 
-    static func color(at index: Int) -> Color { colors[index % colors.count] }
+    static let ink = Color(hex: 0xEDEDEA)
+    static let secondaryInk = Color(hex: 0xA1A3AB)
+    static let tertiaryInk = Color(hex: 0x7C7E85)
+    /// Section labels in the sidebar and archived projects.
+    static let quietInk = Color(hex: 0x55575D)
 }
 
-/// Surfaces inside regular (non-overlay) windows.
-enum WindowSurface {
-    /// Card fill that follows light/dark appearance.
-    static let card = Color(nsColor: .controlBackgroundColor)
-    /// Hairline around cards so they read on the window background.
-    static let cardBorder = Color.primary.opacity(0.06)
+/// Type styles for the Projects and Insights windows. SF Pro stands in for
+/// Paper's Inter; Geist Mono goes through `mono(_:)`.
+enum WindowFont {
+    static let sectionLabel = Font.system(size: 11, weight: .semibold)
+    static let sectionTracking: CGFloat = 1.1
+    static let row = Font.system(size: 13)
+    static let rowSelected = Font.system(size: 13, weight: .medium)
+    static let nameField = Font.system(size: 15, weight: .medium)
+    static let body = Font.system(size: 12)
+    static let bodyEmphasis = Font.system(size: 12, weight: .medium)
+    static let heading = Font.system(size: 13, weight: .semibold)
+    static let caption = Font.system(size: 11)
+    /// Paper's Geist Mono (weekly hours, tooltip percentages, the agent
+    /// hint). The single place to point at the bundled font.
+    static func mono(_ size: CGFloat) -> Font { .system(size: size, design: .monospaced) }
+    static let value = mono(12)
+    static let smallValue = mono(11)
+}
+
+enum WindowRadius {
+    static let card: CGFloat = 12
+    static let row: CGFloat = 7
+    static let field: CGFloat = 8
+    static let tooltip: CGFloat = 10
 }
 
 extension View {
-    /// Rounded, appearance-aware card used by window content (Insights).
-    func windowCard(padding: CGFloat = Spacing.md) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        return self
-            .padding(padding)
-            .background(WindowSurface.card, in: shape)
-            .overlay { shape.strokeBorder(WindowSurface.cardBorder, lineWidth: 1) }
+    /// The Insights cards: flat #232429, 12pt corners, no border.
+    func windowCard() -> some View {
+        background(WindowPalette.card, in: RoundedRectangle(cornerRadius: WindowRadius.card, style: .continuous))
+    }
+
+    /// Uppercase section label ("ACTIVE", "NAME", "COLOUR").
+    func sectionLabelStyle(_ color: Color) -> some View {
+        font(WindowFont.sectionLabel)
+            .tracking(WindowFont.sectionTracking)
+            .textCase(.uppercase)
+            .foregroundStyle(color)
     }
 }
