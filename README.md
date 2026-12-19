@@ -87,9 +87,11 @@ Bare `pmdr` does the most useful of three things:
 | A session is already running or paused | Attaches to it and renders the countdown |
 | Anything else                          | Starts a pomodoro, like `pmdr start`     |
 
+"Set up" means any of a completed `pmdr setup`, a `config.json`, a project, or a session you have run before, so an upgrade never drops an existing install back into onboarding.
+
 Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start the session, print one line pointing at `pmdr status --json`, and exit instead of holding the pipe open. `pmdr setup` is the only command that needs an interactive terminal; without one it prints the non-interactive equivalents (`pmdr app install`, `pmdr app login --enable`, `npx skills add arielbk/pmdr`).
 
-`pmdr serve` listens on port `7777` by default (`--port` to change it). Open `http://<machine-name>.local:7777` from another device on the same network to see the live status.
+`pmdr serve` listens on port `7777` by default (`--port` to change it). Open `http://<machine-name>.local:<port>` from another device on the same network to see the live status.
 
 ## For agents
 
@@ -116,11 +118,17 @@ set -g status-right '#(pmdr status)'
 The npm package ships the built menubar app, so one global install carries both:
 
 ```sh
-pmdr app status           # installed? running? up to date? (--json available)
+pmdr app status           # installed? running? up to date?
+pmdr app status --json    # the same, machine-readable
 pmdr app install          # extract the bundled app to ~/Applications and launch it
-pmdr app login --enable   # launch the app at login (--disable to stop)
+pmdr app login --enable   # launch the app at login
+pmdr app login --disable  # stop launching it at login
 pmdr app uninstall        # remove the app and its launch-at-login item
 ```
+
+`pmdr app login --enable` writes a `dev.pmdr.menubar` LaunchAgent to `~/Library/LaunchAgents`; the app's own Settings toggle goes through the same command. It takes effect at your next login.
+
+If you skipped `pmdr setup`, the first time you run plain `pmdr` in an interactive terminal with the app missing or out of date, it offers to install it. Decline once and it never asks again. The offer never appears without a TTY or for `--json` invocations, so scripts and agents are never blocked by it.
 
 Everything is per-user, so nothing needs `sudo`. `pmdr app install` is idempotent: it only replaces an older app, quits it first, and swaps the new one in atomically. These commands are macOS only.
 
