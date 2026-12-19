@@ -115,7 +115,7 @@ private struct DialFace: View {
             let moon = compact && phase == .breakTime
 
             func point(_ turn: Double, _ r: CGFloat) -> CGPoint {
-                let angle = turn * 2 * Double.pi
+                let angle = CGFloat(turn * 2 * Double.pi)
                 return CGPoint(x: center.x + r * sin(angle), y: center.y - r * cos(angle))
             }
             func disk(_ at: CGPoint, _ r: CGFloat) -> Path {
