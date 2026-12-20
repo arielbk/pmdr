@@ -2,7 +2,7 @@
 
 # pmdr
 
-**Let it go. It's kept.**
+**Let it go. It's kept.** · [pmdr.app](https://pmdr.app)
 
 A thought shows up while you work: a todo, an idea, a reply you owe someone. Press a shortcut, type it, hit Return, and you're back to what you were doing. pmdr stamps the note with the minute, the session, the project and the phase, and holds on to it. Around that sits a focus timer, so there's always a session for the note to belong to.
 
