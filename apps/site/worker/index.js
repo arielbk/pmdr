@@ -1,6 +1,11 @@
 // POST /api/waitlist { email } → stores the address once. Everything else is static assets.
 // No IPs, no user agents: the list holds the email and when it was added, nothing more.
 
+const SCHEMA = `CREATE TABLE IF NOT EXISTS waitlist (
+  email TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const json = (body, status = 200) =>
@@ -28,7 +33,12 @@ export default {
     const email = String(body?.email ?? '').trim().toLowerCase()
     if (email.length > 254 || !EMAIL.test(email)) return json({ error: 'invalid email' }, 400)
 
-    await env.DB.prepare('INSERT OR IGNORE INTO waitlist (email) VALUES (?)').bind(email).run()
+    // The table creates itself, so a fresh database (cf deploy provisions one) needs no
+    // migration step. Both statements run in one round trip.
+    await env.DB.batch([
+      env.DB.prepare(SCHEMA),
+      env.DB.prepare('INSERT OR IGNORE INTO waitlist (email) VALUES (?)').bind(email),
+    ])
     return json({ ok: true })
   },
 }
