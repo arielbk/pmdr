@@ -4,7 +4,7 @@
 
 **Let it go. It's kept.**
 
-pmdr is a focus timer that keeps a log. When a thought shows up mid-focus (a todo, an idea, the thing someone just asked you for), press a shortcut, type it, hit Return, and you're back. pmdr stamps the note with the minute, the session, the project and the phase, and holds on to it.
+A thought shows up while you work: a todo, an idea, a reply you owe someone. Press a shortcut, type it, hit Return, and you're back to what you were doing. pmdr stamps the note with the minute, the session, the project and the phase, and holds on to it. Around that sits a focus timer, so there's always a session for the note to belong to.
 
 pmdr never sorts your notes, reminds you about them, or asks you to file them. That's your agent's job. At the end of the day it reads everything you captured as clean JSON, each note pinned to the moment it happened, and can turn it into todos, follow-ups or a summary of what got done.
 
@@ -14,9 +14,9 @@ pmdr never sorts your notes, reminds you about them, or asks you to file them. T
 
 ## How it works
 
-1. **Focus.** Start a session from the menubar, a hotkey or `pmdr start`. A ring empties as the time runs down.
-2. **Drop it.** Something comes up. <kbd>⌃⌥⌘N</kbd>, type, <kbd>Return</kbd>. No fields, no tags, no prompts. The panel closes and you're back in focus.
-3. **Plug in.** Your agent reads the day with `pmdr log --json`. pmdr collects; what happens to the notes is up to whatever you plug in.
+1. **Pick one thing.** Start a session from the menubar, a hotkey or `pmdr start`. 25 quiet minutes on just that, then a short break.
+2. **Get it out of your head.** Something comes up. <kbd>⌃⌥⌘N</kbd>, type, <kbd>Return</kbd>. No fields, no tags, no prompts. The panel closes and you're back in focus.
+3. **Hand it to your agent.** Your agent reads the day with `pmdr log --json`. pmdr collects; what happens to the notes is up to whatever you plug in.
 
 Terminal and menubar share one session, so you can start it in a shell, pause it with a hotkey, and glance at it in the menubar.
 
@@ -28,6 +28,8 @@ pmdr setup
 ```
 
 `pmdr setup` installs the macOS menubar app, offers to launch it at login, and adds the [agent skill](#for-agents) if you have a coding agent on the machine. Every setting has a sensible default, so setup has no questions about durations or goals.
+
+pmdr is free and MIT-licensed.
 
 **Requirements:** Node 18+. The menubar app needs macOS 14 or later.
 
@@ -41,7 +43,14 @@ This repo ships an [agent skill](skills/pmdr-cli/SKILL.md) that teaches Claude C
 npx skills add arielbk/pmdr
 ```
 
-Then ask things like "start a pomodoro on the billing bug", "what did I get done last week", or "go through today's notes and turn the todos into issues".
+Then ask things like "start a pomodoro on the billing bug" or "what did I get done last week".
+
+The more useful part is what happens to your notes afterwards. A few things an agent can do with a day of them:
+
+- **Draft it.** "Email Sam the staging creds" becomes a reply, ready to send.
+- **File it.** "Let teammates see when I'm in focus" goes to your ideas list.
+- **Do it.** "Book the car service for Friday" ends up booked and on your calendar.
+- **Notice patterns.** Over a few weeks of `pmdr log --json`, an agent can see that your mornings hold and your afternoons get split by whatever came up, and plan around it.
 
 Each note in `pmdr log --json` carries what an agent needs to make sense of it:
 
