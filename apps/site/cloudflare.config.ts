@@ -16,7 +16,8 @@ export default defineConfig({
       // No id: `cf deploy` creates the database on the first deploy if it's missing.
       DB: bindings.d1({ name: "pmdr-waitlist" }),
     },
-    // Uncomment to serve the site from the domain once you're ready to go live.
-    // domains: ["pmdr.app"],
+    // www.pmdr.app lives outside this config: a proxied AAAA 100:: record plus a zone
+    // redirect rule ("Redirects" ruleset) that 301s it to pmdr.app, keeping path and query.
+    domains: ["pmdr.app"],
   },
 });
