@@ -1,0 +1,15 @@
+{
+  "name": "@pmdr/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite build && npx wrangler@4 dev",
+    "db:migrate:local": "npx wrangler@4 d1 migrations apply pmdr-waitlist --local",
+    "db:migrate": "npx wrangler@4 d1 migrations apply pmdr-waitlist --remote",
+    "deploy": "vite build && npx wrangler@4 deploy"
+  },
+  "dependencies": { "motion": "^12.23.0", "react": "^19.1.0", "react-dom": "^19.1.0" },
+  "devDependencies": { "@vitejs/plugin-react": "^5.0.0", "vite": "^7.0.0" }
+}

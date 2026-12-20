@@ -1,0 +1,22 @@
+// pmdr.app: the static product page plus one Worker route for the Mac-download waitlist.
+// Static files in dist/ are served directly; only /api/* runs the Worker.
+{
+  "name": "pmdr-site",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pmdr-waitlist",
+      // Fill in from `npx wrangler@4 d1 create pmdr-waitlist`.
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+    }
+  ]
+  // Custom domain, once you're ready to go live:
+  // "routes": [{ "pattern": "pmdr.app", "custom_domain": true }]
+}
