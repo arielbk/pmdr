@@ -38,6 +38,7 @@ export function CaptureOverlay() {
   const t = useTimer()
   const [value, setValue] = useState('')
   const [expanded, setExpanded] = useState(false)
+  const dialog = useRef(null)
   const open = t.overlay
   const setOpen = (v) => {
     t.dispatch({ type: 'overlay', value: v })
@@ -54,30 +55,52 @@ export function CaptureOverlay() {
     return () => window.removeEventListener('keydown', on)
   })
 
+  // Let the browser make the page inert and restore the opener on close.
+  useLayoutEffect(() => {
+    if (open) dialog.current.showModal()
+  }, [open])
+
+  const cycleFocus = (e) => {
+    if (e.key !== 'Tab') return
+    const controls = e.currentTarget.querySelectorAll('input, button, [tabindex="0"]')
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+    if (e.target === (e.shiftKey ? first : last)) {
+      e.preventDefault()
+      ;(e.shiftKey ? last : first).focus()
+    }
+  }
+
   return (
-    <>
-    {open && <div onPointerDown={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 80 }} />}
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="panel"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: 0.15 } }}
-          exit={{ opacity: 0, transition: { duration: 0.1 } }}
-          style={{ position: 'fixed', zIndex: 81, top: 'calc(33.3vh - 48px)', left: '50%', width: 'min(480px, calc(100vw - 32px))', transform: 'translateX(-50%)' }}
-        >
-          <CapturePanel
-            value={value}
-            onChange={setValue}
-            onSubmit={(v) => { setOpen(false); t.dispatch({ type: 'note', text: v }); setValue('') }}
-            onCancel={() => setOpen(false)}
-            expanded={expanded}
-            onToggle={() => setExpanded((x) => !x)}
-          />
-        </motion.div>
-      )}
-    </AnimatePresence>
-    </>
+    <dialog
+      ref={dialog}
+      className="capture-dialog"
+      aria-label="Capture a note"
+      onKeyDown={cycleFocus}
+      onCancel={(e) => { e.preventDefault(); setOpen(false) }}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) setOpen(false) }}
+    >
+      <AnimatePresence onExitComplete={() => { if (!open) dialog.current?.close() }}>
+        {open && (
+          <motion.div
+            key="panel"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.15 } }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+          >
+            <CapturePanel
+              autoFocus={false}
+              value={value}
+              onChange={setValue}
+              onSubmit={(v) => { setOpen(false); t.dispatch({ type: 'note', text: v }); setValue('') }}
+              onCancel={() => setOpen(false)}
+              expanded={expanded}
+              onToggle={() => setExpanded((x) => !x)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </dialog>
   )
 }
 

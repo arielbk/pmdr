@@ -3,7 +3,7 @@
   --text: #ededea;
   --muted: #9a9ca3;
   --dim: #7c7e85;
-  --faint: #6e7078;
+  --faint: #7c7e85;
   --amber: #f0b34a;
   --sky: #9cc3e0;
   --sky-soft: #b7cddf;
@@ -178,6 +178,13 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
     0 5px 22px rgb(0 0 0 / 0.52);
 }
 .glass.popover { background: rgb(20 21 25 / 0.95); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 40px rgb(0 0 0 / 0.5); }
+.capture-dialog {
+  position: fixed; inset: calc(33.3vh - 48px) 0 auto; margin: 0 auto;
+  width: min(480px, calc(100vw - 32px)); max-width: none; max-height: none; overflow: visible;
+  border: 0; background: transparent; color: inherit;
+}
+.capture-dialog::backdrop { background: transparent; }
+@media (max-height: 400px) { .capture-dialog { max-height: 66.7vh; overflow: auto; } }
 .capture-input::placeholder { color: #a1a3ab; }
 .footer-link { transition: background-color 0.12s ease-out; }
 .footer-link:hover { background: rgb(255 255 255 / 0.08); }
