@@ -91,6 +91,7 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
    while the thread and the copy stay on the 1440 column. */
 .band { background: var(--band); }
 .hero {
+  position: relative;
   display: flex; align-items: center; gap: 72px; overflow: clip;
   padding: 184px 0 180px max(48px, calc((100vw - 1440px) / 2 + 48px));
 }
@@ -203,3 +204,16 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 .wt-chapter.is-current:hover .wt-label { color: var(--text); }
 .wt-chapter:focus-visible, [data-chapters] button:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 4px; }
 .wt-mobile-label { font-size: 13px; line-height: 18px; color: var(--text); }
+
+/* Scroll cue: bottom of the first screenful (or of the hero, if that's shorter), under the copy. */
+.scroll-cue {
+  position: absolute; left: max(48px, calc((100vw - 1440px) / 2 + 48px));
+  top: calc(min(100svh, 100%) - 72px);
+}
+.scroll-cue a {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 0;
+  font-size: 13px; color: var(--muted); transition: color 0.2s var(--ease-out);
+}
+.scroll-cue a:hover { color: var(--text); }
+/* On short windows it would crowd the CTA; the screen's lower edge already sits off the fold. */
+@media (max-height: 820px) { .scroll-cue { display: none; } }

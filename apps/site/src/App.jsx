@@ -1,5 +1,5 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AnimatePresence, MotionConfig, motion, useInView } from 'motion/react'
+import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { EASE_OUT, Reveal, Spine, useMobile } from './thread'
 import { TimerProvider, useTimer } from './store'
 import { CaptureField, CaptureOverlay, Check, Handoff, HeroScreen, LetGo, PingStream, TimerPill } from './widgets'
@@ -204,7 +204,31 @@ function Hero({ m }) {
     <section className="hero">
       {copy}
       <HeroScreen />
+      <ScrollCue />
     </section>
+  )
+}
+
+/**
+ * The hero runs past the fold on most laptops, so nothing hints there's more below.
+ * A quiet link pinned near the bottom of the viewport, under the copy column; it fades
+ * out as soon as you start scrolling.
+ */
+function ScrollCue() {
+  const reduce = useReducedMotion()
+  const { scrollY } = useScroll()
+  const opacity = useTransform(scrollY, [0, 160], [1, 0])
+  return (
+    <motion.div className="scroll-cue" style={{ opacity }}>
+    <motion.a href="#how" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2, duration: 0.6, ease: EASE_OUT }}>
+      See how it works
+      <motion.svg width="12" height="12" viewBox="0 0 12 12" aria-hidden
+        animate={reduce ? undefined : { y: [0, 4, 0] }}
+        transition={reduce ? undefined : { duration: 1.8, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.6 }}>
+        <path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </motion.svg>
+    </motion.a>
+    </motion.div>
   )
 }
 
