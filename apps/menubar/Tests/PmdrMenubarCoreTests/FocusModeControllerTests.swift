@@ -146,4 +146,17 @@ final class FocusModeControllerTests: XCTestCase {
         await controller.update(for: focusRunning).value
         XCTAssertEqual(runner.runs, ["Focus On", "Focus Off", "Focus On"])
     }
+
+    func testShortcutsFollowTheEnabledFlag() {
+        let defaults = UserDefaults(suiteName: "FocusModeControllerTests")!
+        defaults.removePersistentDomain(forName: "FocusModeControllerTests")
+        XCTAssertFalse(FocusModeShortcuts.fromUserDefaults(defaults).isEnabled)
+        defaults.set(true, forKey: FocusModeShortcuts.userDefaultsEnabledKey)
+        XCTAssertEqual(FocusModeShortcuts.fromUserDefaults(defaults), FocusModeShortcuts(on: "pmdr Focus On", off: "pmdr Focus Off"))
+    }
+
+    func testMissingListsBundledShortcutsNotYetAdded() {
+        XCTAssertEqual(FocusModeShortcuts.missing(from: ["Other", "pmdr Focus On"]), ["pmdr Focus Off"])
+        XCTAssertEqual(FocusModeShortcuts.missing(from: ["pmdr Focus Off", "pmdr Focus On"]), [])
+    }
 }

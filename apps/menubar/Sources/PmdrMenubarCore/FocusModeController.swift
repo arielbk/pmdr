@@ -13,13 +13,16 @@ public protocol FocusStatusReading: Sendable {
     func isFocused() async -> Bool?
 }
 
-/// The two Shortcuts the user picked in Settings. An empty name means unset.
+/// The Shortcuts pmdr runs. pmdr ships them signed in its bundle; the user
+/// adds them once, when they turn Focus mode on. An empty name means off.
 public struct FocusModeShortcuts: Equatable, Sendable {
     public var on: String
     public var off: String
 
-    public static let userDefaultsOnKey = "focusOnShortcut"
-    public static let userDefaultsOffKey = "focusOffShortcut"
+    public static let bundledOn = "pmdr Focus On"
+    public static let bundledOff = "pmdr Focus Off"
+    public static let bundledNames = [bundledOn, bundledOff]
+    public static let userDefaultsEnabledKey = "focusModeEnabled"
 
     public init(on: String = "", off: String = "") {
         self.on = on
@@ -30,10 +33,14 @@ public struct FocusModeShortcuts: Equatable, Sendable {
     public var isEnabled: Bool { !on.isEmpty && !off.isEmpty }
 
     public static func fromUserDefaults(_ defaults: UserDefaults = .standard) -> FocusModeShortcuts {
-        FocusModeShortcuts(
-            on: defaults.string(forKey: userDefaultsOnKey) ?? "",
-            off: defaults.string(forKey: userDefaultsOffKey) ?? ""
-        )
+        defaults.bool(forKey: userDefaultsEnabledKey)
+            ? FocusModeShortcuts(on: bundledOn, off: bundledOff)
+            : FocusModeShortcuts()
+    }
+
+    /// Bundled Shortcuts the user hasn't added yet.
+    public static func missing(from installed: [String]) -> [String] {
+        bundledNames.filter { !installed.contains($0) }
     }
 }
 
@@ -173,7 +180,7 @@ public struct CommandLineShortcutRunner: ShortcutRunning {
         }.value
     }
 
-    /// Names of the user's Shortcuts, for the Settings pickers. Empty on failure.
+    /// Names of the user's Shortcuts. Empty on failure.
     public static func listShortcuts() async -> [String] {
         await Task.detached {
             let process = Process()

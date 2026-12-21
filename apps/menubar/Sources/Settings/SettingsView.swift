@@ -11,14 +11,14 @@ struct SettingsView: View {
     let model: SettingsModel
 
     @AppStorage("autoStartBreaks") private var autoStartBreaks = false
-    @AppStorage(FocusModeShortcuts.userDefaultsOnKey) private var focusOnShortcut = ""
-    @AppStorage(FocusModeShortcuts.userDefaultsOffKey) private var focusOffShortcut = ""
-    @State private var availableShortcuts: [String] = []
+    @AppStorage(FocusModeShortcuts.userDefaultsEnabledKey) private var focusModeEnabled = false
+    /// Bundled Shortcuts not yet added; nil until `shortcuts list` answers.
+    @State private var missingShortcuts: [String]?
     @State private var isConfirmingRestore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isAtDefaults: Bool {
-        model.isAtDefaults && !autoStartBreaks && focusOnShortcut.isEmpty && focusOffShortcut.isEmpty
+        model.isAtDefaults && !autoStartBreaks && !focusModeEnabled
     }
 
     var body: some View {
@@ -58,20 +58,26 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsSection("Focus") {
                     SettingsCard {
-                        shortcutPickerRow("Turn Focus on with", selection: $focusOnShortcut, divided: false)
-                        shortcutPickerRow("Turn Focus off with", selection: $focusOffShortcut, divided: true)
+                        SettingsRow("Do Not Disturb during focus") {
+                            settingsSwitch("Do Not Disturb during focus", isOn: $focusModeEnabled)
+                        }
                     }
                 }
-                Text("Runs your Shortcuts as focus starts and ends. Make them in Shortcuts with the Set Focus action. pmdr leaves a Focus you turned on yourself alone.")
-                    .foregroundStyle(SettingsPalette.secondaryText)
-                    .font(SettingsFont.caption)
-                    .fixedSize(horizontal: false, vertical: true)
+                focusFooter
                     .padding(.leading, SettingsMetrics.headerInset)
             }
-            .task { availableShortcuts = await CommandLineShortcutRunner.listShortcuts() }
-            .onChange(of: focusOnShortcut) { _, name in
-                // Needed to tell a Focus the user set from one pmdr set.
-                if !name.isEmpty { Task { _ = await SystemFocusStatusReader.requestAuthorization() } }
+            .task { await refreshMissingShortcuts() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                Task { await refreshMissingShortcuts() }
+            }
+            .onChange(of: focusModeEnabled) { _, enabled in
+                guard enabled else { return }
+                Task {
+                    await refreshMissingShortcuts()
+                    addMissingShortcuts()
+                    // Lets pmdr leave a Focus the user set themselves alone.
+                    _ = await SystemFocusStatusReader.requestAuthorization()
+                }
             }
 
             SettingsSection("Sounds") {
@@ -123,12 +129,11 @@ struct SettingsView: View {
         ) {
             Button("Restore Defaults", role: .destructive) {
                 autoStartBreaks = false
-                focusOnShortcut = ""
-                focusOffShortcut = ""
+                focusModeEnabled = false
                 model.restoreDefaults()
             }
         } message: {
-            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks and Focus Shortcuts turn off. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
+            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks and Do Not Disturb during focus turn off. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
         }
     }
 
@@ -143,21 +148,34 @@ struct SettingsView: View {
             .labelsHidden()
     }
 
-    private func shortcutPickerRow(_ title: String, selection: Binding<String>, divided: Bool) -> some View {
-        // Keep a saved name listed even if `shortcuts list` hasn't answered yet
-        // or the Shortcut was renamed, so the picker never shows a blank.
-        var names = availableShortcuts
-        if !selection.wrappedValue.isEmpty, !names.contains(selection.wrappedValue) {
-            names.insert(selection.wrappedValue, at: 0)
-        }
-        return SettingsRow(title, divided: divided) {
-            Picker(title, selection: selection) {
-                Text("None").tag("")
-                if !names.isEmpty { Divider() }
-                ForEach(names, id: \.self) { Text($0).tag($0) }
+    @ViewBuilder
+    private var focusFooter: some View {
+        if focusModeEnabled, let missing = missingShortcuts, !missing.isEmpty {
+            HStack(spacing: Spacing.sm) {
+                Label("Click Add Shortcut when Shortcuts asks.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(PmdrColor.warning)
+                Button("Add Again") { addMissingShortcuts() }
+                    .controlSize(.small)
             }
-            .labelsHidden()
-            .fixedSize()
+            .font(SettingsFont.caption)
+        } else {
+            Text("Turns Do Not Disturb on when focus starts and off when it ends. A Focus you turned on yourself is left alone.")
+                .foregroundStyle(SettingsPalette.secondaryText)
+                .font(SettingsFont.caption)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func refreshMissingShortcuts() async {
+        missingShortcuts = FocusModeShortcuts.missing(from: await CommandLineShortcutRunner.listShortcuts())
+    }
+
+    /// macOS only lets the user add a Shortcut, so open each one for them to confirm.
+    private func addMissingShortcuts() {
+        for name in missingShortcuts ?? [] {
+            if let url = Bundle.main.url(forResource: name, withExtension: "shortcut") {
+                NSWorkspace.shared.open(url)
+            }
         }
     }
 

@@ -41,6 +41,8 @@ targets:
         buildPhase: resources
       - path: Resources/Fonts
         buildPhase: resources
+      - path: Resources/Shortcuts
+        buildPhase: resources
     dependencies:
       - target: PmdrMenubarCore
         embed: true
