@@ -1,36 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
-  <title id="title">pmdr</title>
-  <desc id="description">An amber countdown arc and five ticks on a dark tile</desc>
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1D1E23"/>
-      <stop offset="1" stop-color="#101114"/>
-    </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.4"/>
-    </filter>
-    <clipPath id="tileBounds">
-      <rect width="256" height="256" rx="57"/>
-    </clipPath>
-  </defs>
-  <g transform="translate(100 100) scale(3.21875)">
-    <rect width="256" height="256" rx="57" fill="#000" filter="url(#shadow)"/>
-    <g clip-path="url(#tileBounds)">
-      <rect width="256" height="256" fill="url(#tile)"/>
-      <path d="M0 57 A57 57 0 0 1 57 0 H199 A57 57 0 0 1 256 57 A57 57 0 0 0 199 1 H57 A57 57 0 0 0 0 57" fill="#FFF" fill-opacity="0.08"/>
-    </g>
-    <g transform="translate(26 26) scale(0.796875)" fill="none" stroke-linecap="round">
-      <circle cx="128" cy="128" r="98" stroke="#2C2E34" stroke-width="3"/>
-      <g stroke="#6A6C73" stroke-width="4">
-        <line x1="128" y1="56" x2="128" y2="42"/>
-        <line x1="196.5" y1="105.8" x2="209.8" y2="101.4"/>
-        <line x1="170.3" y1="186.2" x2="178.6" y2="197.6"/>
-        <line x1="85.7" y1="186.2" x2="77.4" y2="197.6"/>
-        <line x1="59.5" y1="105.8" x2="46.2" y2="101.4" stroke="#34363C"/>
-      </g>
-      <circle cx="128" cy="128" r="98" transform="rotate(-90 128 128)" stroke="#F0B34A" stroke-width="7" stroke-dasharray="461.8 615.8"/>
-      <circle cx="30" cy="128" r="12" fill="#F0B34A"/>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>pmdr</title>
+  <!-- The header's ring, drawn heavier for tab size: a grey track and an amber arc counting down. -->
+  <circle cx="16" cy="16" r="12" fill="none" stroke="#8A8C93" stroke-opacity="0.4" stroke-width="4"/>
+  <circle cx="16" cy="16" r="12" fill="none" stroke="#F0B34A" stroke-width="4" stroke-linecap="round"
+    transform="rotate(-90 16 16)" pathLength="100" stroke-dasharray="70 100"/>
 </svg>
