@@ -521,7 +521,7 @@ export function Caret() {
  * without a real input; `large` is the hero's bigger box. `annotate(note)` can put a line
  * under a note in the list, such as what an agent did with it.
  */
-export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expanded, onToggle, inputRef, onInputFocus, style, large, annotate }) {
+export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expanded, onToggle, inputRef, onInputFocus, autoFocus = true, style, large, annotate }) {
   const t = useTimer()
   const reduce = useReducedMotion()
   const [hovering, setHovering] = useState(false)
@@ -544,7 +544,7 @@ export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expand
             ref={inputRef}
             className="capture-input"
             value={value}
-            autoFocus
+            autoFocus={autoFocus}
             onFocus={onInputFocus}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {

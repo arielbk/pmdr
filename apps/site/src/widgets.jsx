@@ -262,6 +262,8 @@ export function CaptureField() {
           onCancel={() => setValue('')}
           expanded={expanded}
           onToggle={() => setExpanded((x) => !x)}
+          // Finishing the demo while scrolling past must never steal focus.
+          autoFocus={touched.current}
           onInputFocus={takeOver}
         />
       )}
