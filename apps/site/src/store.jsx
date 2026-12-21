@@ -76,8 +76,10 @@ function reducer(s0, a) {
     case 'note': {
       const text = a.text.trim()
       if (!text) return s
-      return { ...s, notes: [...s.notes, { id: Date.now(), at: Date.now(), text }] }
+      return { ...s, notes: [...s.notes, { id: a.id ?? Date.now(), at: Date.now(), text }] }
     }
+    case 'unnote':
+      return { ...s, notes: s.notes.filter((n) => n.id !== a.id) }
     case 'floating':
       return { ...s, floating: a.value ?? !s.floating }
     case 'overlay':

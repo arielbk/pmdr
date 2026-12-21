@@ -196,14 +196,12 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 
 /* Hero walkthrough: the chapter bar */
-.wt-chapter .wt-label { font-size: 13px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color 0.15s ease-out; }
-.wt-chapter.is-past .wt-label { color: #9a9ca3; }
-.wt-chapter.is-current .wt-label { color: var(--text); font-weight: 590; }
-.wt-chapter.is-next .wt-label { color: #6a6c73; }
-.wt-chapter:hover .wt-label { color: #c4c6cd; }
-.wt-chapter.is-current:hover .wt-label { color: var(--text); }
-.wt-chapter:focus-visible, [data-chapters] button:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 4px; }
-.wt-mobile-label { font-size: 13px; line-height: 18px; color: var(--text); }
+/* Hero story line: past and future beats dim, the current one in ink. */
+.story-beat { cursor: pointer; }
+.story-beat .story-label { color: #5e6067; letter-spacing: -0.01em; white-space: nowrap; transition: color 0.2s ease-out; }
+.story-beat:hover .story-label { color: #9a9ca3; }
+.story-beat.is-current .story-label { color: var(--text); }
+.story-beat:focus-visible { outline: 2px solid var(--amber); outline-offset: 6px; border-radius: 4px; }
 
 /* Scroll cue: bottom of the first screenful (or of the hero, if that's shorter), under the copy. */
 .scroll-cue {

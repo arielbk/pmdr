@@ -1,97 +1,81 @@
 /**
- * The hero's faux desktop, played as a walkthrough: five chapters on a player-style bar.
+ * The hero's faux desktop: a doc on the left, an agent's terminal on the right, and a story
+ * line under the screen that tells the whole loop in three beats.
  *
- * Everything on screen is a pure function of (chapter, ms into it): `beatAt` says what the
- * scene looks like at that moment, and a rAF clock advances the ms. That makes pausing,
- * jumping and the reduced-motion still frame the same thing: pick a point in time, draw it.
- * Smooth bits (lines being written, the chapter fill) read the clock as motion values, so
- * only discrete changes (a typed character, the panel opening) re-render.
+ *   ⌥ Space, drop it.  →  It's kept.  →  Your agent picks it up.
  *
- * The scene runs on its own timer store, so restarting the session each loop never touches
- * the timer the rest of the page shares. Notes dropped with "/" and the ⌃⌥⌘P floating-timer
- * toggle are bridged in from the page so the hero still answers to them.
+ * Everything on screen is a pure function of one clock, `time` (ms into the loop): `beatAt`
+ * says what the scene looks like at that moment, and a rAF loop advances it. Pausing, jumping
+ * to a beat and the reduced-motion still frame are all the same thing: pick a time, draw it.
+ * Smooth bits (lines being written, the story-line tracks) read the clock as motion values, so
+ * only discrete changes (a typed character, a window coming forward) re-render.
+ *
+ * The capture box is live: click it (or press ⌥ Space) and type, and your thought is the one
+ * the agent picks up. Notes dropped with "/" anywhere on the page land here the same way.
+ *
+ * The scene runs on its own timer store, so the demo's note coming and going each loop never
+ * touches the notes the rest of the page shares.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {
-  AnimatePresence, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform,
-} from 'motion/react'
+import { AnimatePresence, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'motion/react'
 import { EASE_OUT, useMobile } from './thread'
 import { TimerProvider, useTimer } from './store'
-import { CapturePanel, FloatingTimer, MenuBarItem, Popover } from './bezel'
+import { CapturePanel, MenuBarItem, Popover } from './bezel'
 
 const AMBER = '#F0B34A'
 const SKY = '#9CC3E0'
 const INK = '#EDEDEA'
+const DIM = '#5E6067'
 
-const PROJECT = 'Project proposal'
-const TIMER_PROJECT = 'Proposal' // the timer's short project name; the doc keeps its full title
+const PROJECT = 'Proposal'
 const THOUGHT = 'Call the dentist back'
+const ASK = 'anything I should deal with?'
 
-/** d: chapter length in ms. still: the moment drawn for it when motion is reduced. */
-const CHAPTERS = [
-  { label: 'Start a session', d: 4800, still: 4400 },
-  { label: 'Get to work', d: 5200, still: 5200 },
-  { label: 'Drop a thought', d: 5600, still: 2900 },
-  { label: 'Back to it', d: 4600, still: 4600 },
-  { label: 'Agent picks it up', d: 6400, still: 3000 },
+/** The story line. Amber is you, sky is the agent. d: beat length in ms. */
+const BEATS = [
+  { d: 3400, accent: AMBER, text: '⌥ Space, drop it.', parts: ['', '⌥ Space', ', drop it.'] },
+  { d: 2200, accent: AMBER, text: 'It’s kept.', parts: ['It’s ', 'kept.', ''] },
+  { d: 6000, accent: SKY, text: 'Your agent picks it up.', parts: ['Your agent ', 'picks it up.', ''] },
 ]
-const STILL = 2 // the reduced-motion frame, as in the design: mid-capture
+const START = BEATS.reduce((a, b, i) => [...a, i ? a[i - 1] + BEATS[i - 1].d : 0], [])
+const TOTAL = START.at(-1) + BEATS.at(-1).d
+const beatIndex = (t) => BEATS.findLastIndex((_, i) => t >= START[i])
+/** A beat's resting frame: just before it ends, with everything in it shown. Reduced motion lands here. */
+const restAt = (i) => START[i] + BEATS[i].d - 300
 
 /* ───────────────────────── The script ───────────────────────── */
 
-// Keystroke times for the thought, at a human pace: a little uneven, a beat on each space.
-const TYPE_AT = 1250
+// The box opens mid-sentence; the rest is typed at a human pace, a beat on each space.
+const TYPED = 'Call '
 const KEYS = (() => {
-  let t = 0
-  return [...THOUGHT].map((ch, i) => (t += 46 + ((i * 37) % 5) * 10 + (ch === ' ' ? 50 : 0)))
+  let t = 350
+  return [...THOUGHT.slice(TYPED.length)].map((ch, i) => (t += 80 + ((i * 37) % 5) * 14 + (ch === ' ' ? 60 : 0)))
 })()
-const RETURN_AT = 3300
 
-/** The document: one paragraph already there, one written in chapter 2, one in chapter 4. */
-const PARAS = [
-  { ch: -1, lines: [100, 94, 98, 60] },
-  { ch: 1, lines: [97, 91, 99, 42], from: 300, to: 4600 },
-  { ch: 3, lines: [96, 88, 54], from: 400, to: 3900 },
-]
-// Each line gets a slice of its paragraph's window in proportion to its length: a steady hand.
-for (const p of PARAS) {
-  if (p.ch < 0) continue
-  const total = p.lines.reduce((a, b) => a + b, 0)
-  let at = p.from
-  p.spans = p.lines.map((w) => {
-    const len = ((p.to - p.from) * w) / total
+// The doc keeps being written through "kept" and the agent: you never left it.
+const PARA = { lines: [96, 88, 54], from: START[1] + 500, to: TOTAL - 600 }
+{
+  const total = PARA.lines.reduce((a, b) => a + b, 0)
+  let at = PARA.from
+  PARA.spans = PARA.lines.map((w) => {
+    const len = ((PARA.to - PARA.from) * w) / total
     const span = [at, at + len]
     at += len
     return span
   })
 }
-const writingLine = (p, ms) => p.spans.findIndex(([a, b]) => ms >= a && ms < b)
 
-/** What the scene shows at `ms` into chapter `c`. Plain data, compared by value. */
-function beatAt(c, ms) {
-  const b = {
-    cursor: null, click: false, pop: false, timer: 'run', keys: 0, hint: false,
-    cap: false, text: '', kept: c > 2, pill: false, writing: -1, agent: 0,
-  }
-  if (c === 0) {
-    // The cursor goes up to the menu bar, opens pmdr, starts focus, and gets out of the way.
-    b.timer = ms < 2600 ? 'idle' : 'run'
-    b.pop = ms >= 1300 && ms < 3300
-    if (ms >= 200 && ms < 3500) b.cursor = ms < 400 ? 'doc' : ms < 1700 ? 'item' : ms < 3400 ? 'start' : 'doc'
-    b.click = (ms >= 1300 && ms < 1450) || (ms >= 2600 && ms < 2750)
-  } else if (c === 1) {
-    b.writing = writingLine(PARAS[1], ms)
-  } else if (c === 2) {
-    b.hint = ms >= 200 && ms < 4700
-    b.keys = ms >= 600 && ms < 1000 ? (ms < 780 ? 1 : 2) : 0
-    b.cap = ms >= 850 && ms < RETURN_AT
-    b.text = THOUGHT.slice(0, KEYS.filter((k) => k <= ms - TYPE_AT).length)
-    b.kept = ms >= RETURN_AT
-    b.pill = ms >= RETURN_AT + 60 && ms < 4600
-  } else if (c === 3) {
-    b.writing = writingLine(PARAS[2], ms)
-  } else {
-    b.agent = ms < 500 ? 0 : ms < 1300 ? 1 : 2
+/** What the scene shows at `t` ms into the loop. Plain data, compared by value. */
+function beatAt(t) {
+  const i = beatIndex(t)
+  const ms = t - START[i]
+  const b = { i, cap: i === 0, text: '', pill: false, para: t >= PARA.from, writing: -1, ask: 0, agent: 0 }
+  if (i === 0) b.text = TYPED + THOUGHT.slice(TYPED.length, TYPED.length + KEYS.filter((k) => k <= ms).length)
+  if (i === 1) b.pill = ms >= 120 && ms < 2000
+  b.writing = PARA.spans.findIndex(([a, z]) => t >= a && t < z)
+  if (i === 2) {
+    b.ask = Math.max(0, Math.min(ASK.length, Math.floor((ms - 350) / 30)))
+    b.agent = ms < 1500 ? 1 : ms < 2200 ? 2 : ms < 3000 ? 3 : 4
   }
   return b
 }
@@ -99,55 +83,36 @@ function beatAt(c, ms) {
 /* ───────────────────────── The clock ───────────────────────── */
 
 function useWalkthrough(playing, reduce) {
-  const first = reduce ? STILL : 0
-  const [chapter, setChapter] = useState(first)
-  const chap = useMotionValue(first)
-  const elapsed = useMotionValue(reduce ? CHAPTERS[first].still : 0)
+  const time = useMotionValue(reduce ? restAt(2) : 0)
 
   useEffect(() => {
     if (!playing) return
     let id
     let last = null
     const loop = (ts) => {
-      if (last != null) {
-        let c = chap.get()
-        // Clamp the step so a backgrounded tab doesn't skip a chapter on return.
-        let e = elapsed.get() + Math.min(ts - last, 100)
-        if (e >= CHAPTERS[c].d) {
-          c = (c + 1) % CHAPTERS.length
-          e = 0
-          chap.set(c)
-          setChapter(c)
-        }
-        elapsed.set(e)
-      }
+      // Clamp the step so a backgrounded tab doesn't skip a beat on return.
+      if (last != null) time.set((time.get() + Math.min(ts - last, 100)) % TOTAL)
       last = ts
       id = requestAnimationFrame(loop)
     }
     id = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(id)
-  }, [playing, chap, elapsed])
+  }, [playing, time])
 
-  const jump = useCallback((i) => {
-    elapsed.set(reduce ? CHAPTERS[i].still : 0)
-    chap.set(i)
-    setChapter(i)
-  }, [reduce, chap, elapsed])
+  const jump = useCallback((i) => time.set(reduce ? restAt(i) : START[i]), [reduce, time])
 
-  // Turning reduced motion on mid-way lands on the still frame.
-  useEffect(() => { if (reduce) jump(STILL) }, [reduce, jump])
+  // Turning reduced motion on mid-way lands on the still frame: the whole story, in beat 3.
+  useEffect(() => { if (reduce) jump(2) }, [reduce, jump])
 
-  const [beat, setBeat] = useState(() => beatAt(chap.get(), elapsed.get()))
+  const [beat, setBeat] = useState(() => beatAt(time.get()))
   const key = useRef(JSON.stringify(beat))
-  const sync = () => {
-    const b = beatAt(chap.get(), elapsed.get())
+  useMotionValueEvent(time, 'change', (t) => {
+    const b = beatAt(t)
     const k = JSON.stringify(b)
     if (k !== key.current) { key.current = k; setBeat(b) }
-  }
-  useMotionValueEvent(elapsed, 'change', sync)
-  useMotionValueEvent(chap, 'change', sync)
+  })
 
-  return { chapter, chap, elapsed, beat, jump }
+  return { time, beat, jump }
 }
 
 /* ───────────────────────── Entry ───────────────────────── */
@@ -180,13 +145,12 @@ function Walkthrough({ page }) {
   const root = useRef(null)
   const inView = useInView(root, { amount: 0.3 })
 
-  // The menu-bar popover: opened by the script, or by you. Yours holds the walkthrough.
-  const [menu, setMenu] = useState(null) // null | 'script' | 'user'
-  // Today's notes, opened from the capture box's "N today". Also holds the walkthrough while open.
-  const [log, setLog] = useState(false)
-  const closeMenu = useCallback(() => setMenu(null), [])
+  const [menu, setMenu] = useState(false) // the menu-bar popover; open, it holds the loop
+  const [log, setLog] = useState(false) // today's notes, from the box's "N today"; also holds
+  const [live, setLive] = useState(false) // you're typing in the box
+  const [draft, setDraft] = useState('')
 
-  // Touching the scene holds the walkthrough; it picks up again after a quiet spell.
+  // Touching the scene holds the loop; it picks up again after a quiet spell.
   const [held, setHeld] = useState(false)
   const holdTimer = useRef(null)
   useEffect(() => () => clearTimeout(holdTimer.current), [])
@@ -195,74 +159,84 @@ function Walkthrough({ page }) {
     clearTimeout(holdTimer.current)
     holdTimer.current = setTimeout(() => setHeld(false), 6000)
   }
+  const release = () => { clearTimeout(holdTimer.current); setHeld(false) }
 
-  const playing = inView && !reduce && !held && menu !== 'user' && !log && !page.overlay
+  const playing = inView && !reduce && !held && !menu && !log && !live && !page.overlay
   const w = useWalkthrough(playing, reduce)
   const { beat } = w
   useEffect(() => { if (!beat.cap) setLog(false) }, [beat.cap])
 
-  const jump = (i) => {
-    clearTimeout(holdTimer.current)
-    setHeld(false)
-    w.jump(i)
+  const jump = (i) => { release(); setLive(false); w.jump(i) }
+
+  // A session is already running when the loop opens. One you stopped comes back on the next loop.
+  useEffect(() => {
+    if (beat.i === 0 && t.idle) t.dispatch({ type: 'primary' })
+  }, [beat.i])
+
+  // The kept thought, once per loop: the demo's, or yours. The demo's goes again when the loop
+  // comes round, so the count reads 3 → 4 every time; yours stays.
+  const [kept, setKept] = useState(null) // { id, at, text, mine }
+  const keep = (text, mine) => {
+    if (kept && !kept.mine) t.dispatch({ type: 'unnote', id: kept.id })
+    const id = Date.now()
+    t.dispatch({ type: 'note', id, text })
+    setKept({ id, at: id, text, mine })
+  }
+  useEffect(() => {
+    if (beat.i === 0) {
+      if (kept && !kept.mine) t.dispatch({ type: 'unnote', id: kept.id })
+      setKept(null)
+    } else if (!kept) keep(THOUGHT, false)
+  }, [beat.i])
+
+  // Your own thought: type it in the box, hit return, and it's the one the agent picks up.
+  const goLive = () => { release(); setDraft(''); setLive(true); w.jump(0) }
+  const cancel = () => setLive(false)
+  const submit = (v) => {
+    const text = v.trim()
+    if (!text) return cancel()
+    keep(text, true)
+    setLive(false)
+    release()
+    w.jump(1)
   }
 
-  // The session is on the proposal.
-  useEffect(() => { t.dispatch({ type: 'add-project', name: TIMER_PROJECT }) }, [])
-
-  // Keep the timer where the script says it is: idle before the click in chapter 1, running after.
-  // Re-checked on every chapter, so a session you stopped mid-way comes back on the next one.
+  // ⌥ Space, as the story line says, while the hero is on screen.
   useEffect(() => {
-    if (beat.timer === 'idle') { if (!t.idle) t.dispatch({ type: 'stop' }) }
-    else if (t.idle) { t.dispatch({ type: 'project', name: TIMER_PROJECT }); t.dispatch({ type: 'primary' }) }
-  }, [beat.timer, w.chapter])
+    if (!inView || m) return
+    const onKey = (e) => {
+      if (!e.altKey || e.code !== 'Space' || e.metaKey || e.ctrlKey) return
+      if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return
+      e.preventDefault()
+      goLive()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
-  useEffect(() => {
-    if (beat.pop) setMenu((v) => v ?? 'script')
-    else setMenu((v) => (v === 'script' ? null : v))
-  }, [beat.pop])
-
-  // Return keeps the thought, once; the time it was kept is what the agent sees later.
-  const keptAt = useRef(null)
-  useEffect(() => {
-    if (!beat.kept || keptAt.current) return
-    keptAt.current = Date.now()
-    t.dispatch({ type: 'note', text: THOUGHT })
-  }, [beat.kept])
-
-  // Bridges from the page: notes you drop with "/" land here too; ⌃⌥⌘P shows and hides the timer.
+  // Notes dropped with "/" elsewhere on the page land here the same way.
   const lastAt = useRef(Math.max(0, ...page.notes.map((n) => n.at)))
   useEffect(() => {
     const fresh = page.notes.filter((n) => n.at > lastAt.current)
     if (!fresh.length) return
     lastAt.current = Math.max(...fresh.map((n) => n.at))
-    fresh.forEach((n) => t.dispatch({ type: 'note', text: n.text }))
+    keep(fresh.at(-1).text, true)
+    setLive(false)
+    w.jump(1)
   }, [page.notes])
-  const pageFloating = useRef(page.floating)
-  useEffect(() => {
-    if (pageFloating.current === page.floating) return
-    pageFloating.current = page.floating
-    t.dispatch({ type: 'floating', value: page.floating })
-  }, [page.floating])
-  const setFloating = (value) => { t.dispatch({ type: 'floating', value }); page.dispatch({ type: 'floating', value }) }
 
   const screen = (
-    <Screen m={m} w={w} beat={beat} menu={menu} setMenu={setMenu} closeMenu={closeMenu}
-      keptAt={keptAt.current} setFloating={setFloating} jump={jump} log={log} setLog={setLog} />
+    <Screen m={m} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
+      live={live} draft={draft} setDraft={setDraft} goLive={goLive} submit={submit} cancel={cancel} kept={kept} />
   )
-  const onPointerDownCapture = (e) => { if (!e.target.closest('[data-chapters]')) hold() }
+  const story = <StoryLine m={m} w={w} jump={jump} />
+  const onPointerDownCapture = (e) => { if (!e.target.closest('[data-story]')) hold() }
 
-  if (!m) {
-    return (
-      <div ref={root} onPointerDownCapture={onPointerDownCapture} style={{ flex: '1 0 980px', minWidth: 0 }}>
-        {screen}
-      </div>
-    )
-  }
   return (
-    <div ref={root} onPointerDownCapture={onPointerDownCapture} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Scaled>{screen}</Scaled>
-      <MobileChapters w={w} jump={jump} />
+    <div ref={root} onPointerDownCapture={onPointerDownCapture}
+      style={m ? { display: 'flex', flexDirection: 'column', gap: 20 } : { flex: '1 0 980px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
+      {m ? <Scaled>{screen}</Scaled> : screen}
+      {story}
     </div>
   )
 }
@@ -286,36 +260,25 @@ function Scaled({ children }) {
 
 /* ───────────────────────── The desktop ───────────────────────── */
 
-function Screen({ m, w, beat, menu, setMenu, closeMenu, keptAt, setFloating, jump, log, setLog }) {
+function Screen({ m, w, beat, menu, setMenu, log, setLog, live, draft, setDraft, goLive, submit, cancel, kept }) {
   const t = useTimer()
   const clock = useClock()
-  const screenRef = useRef(null)
-  const itemRef = useRef(null)
   const [nudge, setNudge] = useState(0) // bumps the menu-bar item when a thought lands
   useEffect(() => { setNudge((n) => n + 1) }, [t.count])
+  const closeMenu = useCallback(() => setMenu(false), [setMenu])
 
-  // Where the menu-bar item sits, for the cursor. The screen runs to the viewport edge, so measure.
-  const [itemX, setItemX] = useState(m ? 520 : 700)
-  useLayoutEffect(() => {
-    const s = screenRef.current
-    const measure = () => {
-      if (!itemRef.current) return
-      const a = s.getBoundingClientRect()
-      const b = itemRef.current.getBoundingClientRect()
-      const k = a.width / s.offsetWidth || 1
-      setItemX((b.left + b.width / 2 - a.left) / k)
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(s)
-    ro.observe(itemRef.current.parentElement) // the button remounts on each nudge; its wrapper doesn't
-    return () => ro.disconnect()
-  }, [m])
-  const spots = { doc: [440, 330], item: [itemX - 2, 13], start: [itemX - 34, 344] }
+  // Clicking away from an empty box puts the demo back. (Not on blur: Safari doesn't focus
+  // buttons on click, so the box's own "N today" would count as away.)
+  const box = useRef(null)
+  useEffect(() => {
+    if (!live) return
+    const onDown = (e) => { if (!draft.trim() && !box.current?.contains(e.target)) cancel() }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [live, draft, cancel])
 
   return (
     <motion.div
-      ref={screenRef}
       initial={m ? { opacity: 0 } : { opacity: 0, x: 48 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 1, ease: EASE_OUT, delay: 0.15 }}
@@ -326,22 +289,21 @@ function Screen({ m, w, beat, menu, setMenu, closeMenu, keptAt, setFloating, jum
       }}
     >
       {/* Menu bar */}
-      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 30, zIndex: 5, background: '#0b0c0fcc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `0 ${m ? 40 : 140}px 0 ${m ? 38 : 18}px`, fontSize: 13 }}>
+      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 30, zIndex: 6, background: '#0b0c0fcc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `0 ${m ? 40 : 140}px 0 ${m ? 38 : 18}px`, fontSize: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
           <Bar w={12} h={12} /> <b style={{ fontWeight: 590 }}>Docs</b> <Bar w={28} /> <Bar w={28} /> <Bar w={34} />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
           <div style={{ position: 'relative' }}>
             <motion.button
-              ref={itemRef}
               key={nudge}
-              onClick={() => setMenu((v) => (v ? null : 'user'))}
+              onClick={() => setMenu((v) => !v)}
               initial={nudge > 1 ? { scale: 1.14 } : false}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', duration: 0.45, bounce: 0.45 }}
               style={{ display: 'flex', alignItems: 'center', height: 22, padding: '0 7px', margin: '0 -7px', borderRadius: 5, background: menu ? '#ffffff1f' : 'transparent', transition: 'background-color .15s ease-out' }}
               aria-label="pmdr"
-              aria-expanded={!!menu}
+              aria-expanded={menu}
               data-popover-toggle
             >
               <MenuBarItem />
@@ -353,122 +315,76 @@ function Screen({ m, w, beat, menu, setMenu, closeMenu, keptAt, setFloating, jum
       </div>
 
       <Doc w={w} beat={beat} />
+      <Terminal m={m} beat={beat} kept={kept} />
 
-      {/* ⌥ Space, then the capture box */}
+      {/* The capture box: the demo typing, or you */}
       <AnimatePresence>
-        {beat.hint && (
-          <motion.div key="keys" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}
-            transition={{ duration: 0.25, ease: EASE_OUT }}
-            style={{ position: 'absolute', left: 72, top: 290, zIndex: 2 }}>
-            <Keycaps pressed={beat.keys} />
+        {(beat.cap || live) && (
+          <motion.div key="capture"
+            initial={{ opacity: 0 }} animate={{ opacity: 1, scale: 1, transition: { duration: 0.15 } }}
+            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14 } }}
+            ref={box}
+            style={{ position: 'absolute', left: 56, top: 296, zIndex: 5 }}>
+            {live ? (
+              <CapturePanel large value={draft} onChange={setDraft} onSubmit={submit} onCancel={cancel}
+                expanded={log} onToggle={() => setLog((x) => !x)} style={{ width: 400 }} />
+            ) : (
+              <div onClick={(e) => { if (!e.target.closest('button')) goLive() }} style={{ cursor: 'text' }}>
+                <CapturePanel demo large value={beat.text} expanded={log} onToggle={() => setLog((x) => !x)} style={{ width: 400 }} />
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {beat.cap && (
-          <motion.div key="capture" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.15 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            style={{ position: 'absolute', left: 72, top: 344, zIndex: 4 }}>
-            <CapturePanel demo large value={beat.text} expanded={log} onToggle={() => setLog((x) => !x)} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {beat.pill && (
-          <motion.div key="kept" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}
+        {beat.pill && !live && (
+          <motion.div key="kept" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.25 } }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            style={{ position: 'absolute', left: 72, top: 360, zIndex: 2 }}>
+            style={{ position: 'absolute', left: 56, top: 312, zIndex: 5 }}>
             <Kept count={t.count} />
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Floating timer: hover it, drag it, right-click it */}
-      <AnimatePresence>
-        {t.floating && (
-          <FloatingTimer key="floating" dragRef={screenRef} onHide={() => setFloating(false)}
-            style={{ left: m ? 470 : 520, top: m ? 460 : 450 }} />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {!t.floating && (
-          <motion.button key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.4 } }} exit={{ opacity: 0 }}
-            onClick={() => setFloating(true)}
-            style={{ position: 'absolute', right: m ? 60 : 160, bottom: m ? 28 : 12, fontSize: 12, color: '#6e7078' }}>
-            <kbd className="kbd">⌃⌥⌘P</kbd> brings the timer back
-          </motion.button>
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {beat.agent > 0 && <AgentCard key="agent" m={m} step={beat.agent} at={keptAt} />}
-      </AnimatePresence>
-
-      {!m && <Chapters w={w} jump={jump} />}
-      <Cursor spot={beat.cursor && spots[beat.cursor]} click={beat.click} />
     </motion.div>
   )
 }
 
 const Bar = ({ w, h = 6, r = 3 }) => <div style={{ width: w, height: h, borderRadius: r, background: '#3a3c42', flexShrink: 0 }} />
 
-/** The proposal being written. Lines grow under a caret as the chapter's clock runs. */
+/** The proposal being written. Its last paragraph grows under a caret, beat after beat. */
 function Doc({ w, beat }) {
+  const line = (width, k) => <div key={k} style={{ width: `${width}%`, height: 9, borderRadius: 5, background: '#2a2c32', flexShrink: 0 }} />
   return (
-    <div style={{ position: 'absolute', left: 40, top: 72, width: 680, height: 660, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
+    <div style={{ position: 'absolute', left: 32, top: 62, width: 520, height: 600, zIndex: 1, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
       <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderBottom: '1px solid #222429' }}>
         <Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} />
         <span style={{ flex: 1, textAlign: 'center', color: '#8a8c93', fontSize: 13, fontFamily: 'Inter, system-ui' }}>{PROJECT}</span>
       </div>
-      <div style={{ padding: '56px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: '48px 56px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <p style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, fontFamily: 'Inter, system-ui', color: INK }}>{PROJECT}</p>
         <div style={{ height: 8 }} />
-        {PARAS.map((p, pi) => (
-          <motion.div key={pi} initial={false} animate={{ opacity: w.chapter >= p.ch ? 1 : 0 }} transition={{ duration: 0.3, ease: EASE_OUT }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: pi ? 14 : 0 }}>
-            {p.lines.map((width, li) => (
-              <DocLine key={li} p={p} li={li} width={width} w={w} caret={p.ch === w.chapter && beat.writing === li} />
-            ))}
-          </motion.div>
-        ))}
+        {[100, 94, 98, 60].map(line)}
+        <div style={{ height: 14 }} />
+        {[97, 91, 99, 42].map(line)}
+        <motion.div initial={false} animate={{ opacity: beat.para ? 1 : 0 }} transition={{ duration: 0.3, ease: EASE_OUT }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
+          {PARA.lines.map((width, li) => <DocLine key={li} li={li} width={width} w={w} caret={beat.writing === li} />)}
+        </motion.div>
       </div>
     </div>
   )
 }
 
-function DocLine({ p, li, width, w, caret }) {
-  const pct = useTransform([w.chap, w.elapsed], ([c, e]) => {
-    if (p.ch < 0 || c !== p.ch) return `${width}%`
-    const [a, b] = p.spans[li]
-    return `${width * Math.min(1, Math.max(0, (e - a) / (b - a)))}%`
+function DocLine({ li, width, w, caret }) {
+  const pct = useTransform(w.time, (t) => {
+    if (t < PARA.from) return `${width}%` // hidden then; full, so the loop's end fades out whole
+    const [a, b] = PARA.spans[li]
+    return `${width * Math.min(1, Math.max(0, (t - a) / (b - a)))}%`
   })
   return (
     <div style={{ display: 'flex', alignItems: 'center', height: 9 }}>
       <motion.div style={{ width: pct, height: 9, borderRadius: 5, background: '#2a2c32', flexShrink: 0 }} />
       {caret && <span style={{ width: 1.5, height: 16, marginLeft: 3, borderRadius: 1, background: AMBER, flexShrink: 0 }} />}
-    </div>
-  )
-}
-
-function Keycaps({ pressed }) {
-  const key = (label, down, pad) => (
-    <motion.span
-      initial={false}
-      animate={{
-        y: down ? 1.5 : 0,
-        backgroundColor: down ? '#26282E' : '#1C1E23',
-        boxShadow: down ? '0 0 0 1px #44464D, 0 0.5px 0 #0B0C0F' : '0 0 0 1px #34363D, 0 2px 0 #0B0C0F',
-      }}
-      transition={{ duration: 0.08 }}
-      style={{ display: 'block', borderRadius: 7, padding: `6px ${pad}px`, fontSize: 14, lineHeight: '16px', color: INK }}
-    >
-      {label}
-    </motion.span>
-  )
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px 6px 6px', background: '#0E0F12', borderRadius: 10, boxShadow: '0 0 0 1px #26282E', whiteSpace: 'nowrap' }}>
-      {key('⌥', pressed >= 1, 10)}
-      {key('Space', pressed >= 2, 12)}
-      <span style={{ paddingLeft: 6, fontSize: 13, lineHeight: '16px', color: '#B4B6BC' }}>A thought comes up. Type it, hit return, keep working.</span>
     </div>
   )
 }
@@ -483,92 +399,90 @@ function Kept({ count }) {
   )
 }
 
-/** Later: your agent reads what you dropped, with where you were when you dropped it. */
-function AgentCard({ m, step, at }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.2 } }}
-      transition={{ duration: 0.3, ease: EASE_OUT }}
-      style={{ position: 'absolute', top: 46, left: m ? 410 : 500, width: 340, zIndex: 4, borderRadius: 14, background: '#141518', boxShadow: '0 0 0 1px #2C2E34, 0 30px 70px #000000a0', padding: '14px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, lineHeight: '16px', color: '#9A9CA3' }}>
-        <span style={{ width: 8, height: 8, borderRadius: 4, background: SKY, flexShrink: 0 }} />
-        <span style={{ color: INK, fontWeight: 590 }}>Your agent</span>
-        <span>picked up a note</span>
-      </div>
-      <motion.div initial={false} animate={{ opacity: step >= 2 ? 1 : 0, y: step >= 2 ? 0 : 4 }} transition={{ duration: 0.25, ease: EASE_OUT }}
-        style={{ boxShadow: `inset 2px 0 0 ${AMBER}`, paddingLeft: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 15, lineHeight: '20px', color: INK }}>{THOUGHT}</span>
-        <span style={{ fontSize: 12, lineHeight: '16px', color: '#7C7E85' }}>during {PROJECT} · {hm(at ?? Date.now())}</span>
-      </motion.div>
-    </motion.div>
-  )
-}
+/* ───────────────────────── The agent ───────────────────────── */
 
-/** A macOS arrow. Its tip is the point it's at. */
-function Cursor({ spot, click }) {
-  const [x, y] = spot ?? [440, 330]
-  const move = { duration: 0.75, ease: [0.45, 0, 0.2, 1] }
+const MONO = '"Geist Mono", ui-monospace, monospace'
+
+/** Your agent's terminal. It waits behind the doc, then comes forward and reads what you dropped. */
+function Terminal({ m, beat, kept }) {
+  const reduce = useReducedMotion()
+  const forward = beat.i === 2
+  const step = beat.agent
+  const reveal = (n) => ({
+    initial: false,
+    animate: { opacity: step >= n ? 1 : 0, y: step >= n || reduce ? 0 : 4 },
+    transition: { duration: step >= n ? 0.28 : 0.2, ease: EASE_OUT },
+  })
+  const text = kept?.text ?? THOUGHT
+  const reply = kept?.mine
+    ? 'You dropped this mid-focus. Want me to put it on today’s list, or keep it for your weekly review?'
+    : 'You dropped this mid-focus. They open at 9 tomorrow. Want me to put a call on your calendar for 9:15?'
+  const typing = forward && beat.ask < ASK.length
+
   return (
     <motion.div
-      aria-hidden
       initial={false}
-      animate={{ x, y, opacity: spot ? 1 : 0, scale: click ? 0.86 : 1 }}
-      transition={{ x: move, y: move, opacity: { duration: 0.2 }, scale: { duration: 0.1 } }}
-      style={{ position: 'absolute', left: 0, top: 0, zIndex: 10, pointerEvents: 'none', transformOrigin: '1px 1px' }}
+      animate={{ opacity: forward ? 1 : 0.72, y: forward || reduce ? 0 : 10, scale: forward || reduce ? 1 : 0.985 }}
+      transition={{ duration: 0.45, ease: EASE_OUT }}
+      style={{ position: 'absolute', left: m ? 330 : 452, top: 230, width: 440, zIndex: forward ? 3 : 0, borderRadius: 12, overflow: 'clip', background: '#0C0D10', boxShadow: '0 0 0 1px #2A2C32, 0 30px 80px #000000A0' }}
     >
-      <svg width="17" height="24" viewBox="0 0 17 24" style={{ display: 'block', filter: 'drop-shadow(0 1px 2px #00000080)' }}>
-        <path d="M1 1v18.5l4.6-4.3 3 6.9 3-1.3-3-6.8h6.3z" fill="#111" stroke="#fff" strokeWidth="1.2" strokeLinejoin="round" />
-      </svg>
+      <div style={{ height: 36, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', borderBottom: '1px solid #1E2026' }}>
+        <Bar w={11} h={11} r={6} /><Bar w={11} h={11} r={6} /><Bar w={11} h={11} r={6} />
+        <span style={{ flex: 1, textAlign: 'center', color: '#6A6C73', fontFamily: MONO, fontSize: 12, lineHeight: '16px' }}>agent — ~/proposal</span>
+      </div>
+      <div style={{ padding: '20px 20px 26px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <p style={{ fontFamily: MONO, fontSize: 13, lineHeight: '20px', color: INK, display: 'flex', alignItems: 'center', whiteSpace: 'pre' }}>
+          <span style={{ color: '#6A6C73' }}>&gt; </span>{forward ? ASK.slice(0, beat.ask) : ''}
+          {(!forward || typing) && <span style={{ width: 7, height: 15, background: typing ? '#B4B6BC' : '#4A4C53', marginLeft: 1 }} />}
+        </p>
+        <motion.p {...reveal(2)} style={{ fontFamily: MONO, fontSize: 13, lineHeight: '20px', color: SKY }}>
+          ⏺ <span style={{ color: '#B4B6BC' }}>pmdr notes --today --json</span>
+        </motion.p>
+        <motion.div {...reveal(3)} style={{ boxShadow: `inset 2px 0 0 ${AMBER}`, paddingLeft: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span style={{ fontSize: 15, lineHeight: '20px', color: INK, overflowWrap: 'anywhere' }}>{text}</span>
+          <span style={{ fontFamily: MONO, fontSize: 12, lineHeight: '16px', color: '#7C7E85' }}>during {PROJECT} · {hm(kept?.at ?? Date.now())}</span>
+        </motion.div>
+        <motion.p {...reveal(4)} style={{ fontSize: 14, lineHeight: '21px', color: '#B4B6BC' }}>{reply}</motion.p>
+      </div>
     </motion.div>
   )
 }
 
-/* ───────────────────────── The chapter bar ───────────────────────── */
+/* ───────────────────────── The story line ───────────────────────── */
 
-/** One chapter's fill: full behind, empty ahead, the current one tracks the clock. */
-function Fill({ w, i }) {
-  const scaleX = useTransform([w.chap, w.elapsed], ([c, e]) => (i < c ? 1 : i > c ? 0 : Math.min(1, e / CHAPTERS[i].d)))
+/** One beat's hairline: full and dim behind, empty ahead, the current one fills in its accent. */
+function Track({ w, i, current }) {
+  const scaleX = useTransform(w.time, (t) => {
+    const c = beatIndex(t)
+    return i < c ? 1 : i > c ? 0 : Math.min(1, (t - START[i]) / BEATS[i].d)
+  })
   return (
-    <div style={{ height: 3, borderRadius: 2, background: '#2A2C32', overflow: 'hidden' }}>
-      <motion.div style={{ height: '100%', background: AMBER, borderRadius: 2, scaleX, transformOrigin: '0 50%' }} />
+    <div style={{ height: 2, borderRadius: 1, background: '#23252B', overflow: 'hidden' }}>
+      <motion.div style={{ height: '100%', borderRadius: 1, background: current ? BEATS[i].accent : '#4A4C53', scaleX, transformOrigin: '0 50%' }} />
     </div>
   )
 }
 
-const state = (i, c) => (i < c ? 'past' : i === c ? 'current' : 'next')
-
-function Chapters({ w, jump }) {
+/** All three beats, always on one line, so arriving mid-loop you still read the whole story. */
+function StoryLine({ m, w, jump }) {
+  const cur = w.beat.i
   return (
-    <div data-chapters role="group" aria-label="Walkthrough chapters"
-      style={{ position: 'absolute', left: 40, top: 604, width: 800, zIndex: 4, display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 14, background: '#0E0F12E6', boxShadow: '0 0 0 1px #26282E' }}>
-      {CHAPTERS.map((c, i) => (
-        <button key={i} className={`wt-chapter is-${state(i, w.chapter)}`} onClick={() => jump(i)}
-          aria-current={i === w.chapter ? 'step' : undefined}
-          style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'left' }}>
-          <Fill w={w} i={i} />
-          <span className="wt-label">{i + 1}{'\u2002'}{c.label}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/** Under the scaled screen on phones: the bar at real size, with the current chapter's name. */
-function MobileChapters({ w, jump }) {
-  return (
-    <div data-chapters role="group" aria-label="Walkthrough chapters" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ display: 'flex', gap: 6 }}>
-        {CHAPTERS.map((c, i) => (
-          <button key={i} onClick={() => jump(i)} aria-label={`${i + 1}. ${c.label}`} aria-current={i === w.chapter ? 'step' : undefined}
-            style={{ flex: '1 1 0', padding: '10px 0' }}>
-            <Fill w={w} i={i} />
+    <div data-story role="group" aria-label="The loop, in three beats"
+      style={{ display: 'flex', flexWrap: m ? 'wrap' : 'nowrap', gap: m ? '12px 20px' : 28, paddingLeft: m ? 0 : 4 }}>
+      {BEATS.map((b, i) => {
+        const current = i === cur
+        const [pre, acc, post] = b.parts
+        return (
+          <button key={i} className={`story-beat${current ? ' is-current' : ''}`} onClick={() => jump(i)}
+            aria-current={current ? 'step' : undefined} aria-label={b.text}
+            style={{ display: 'flex', flexDirection: 'column', gap: m ? 8 : 10, textAlign: 'left' }}>
+            <span className="story-label" style={{ fontSize: m ? 17 : 20, lineHeight: m ? '24px' : '28px' }}>
+              {pre}<span style={{ color: current ? b.accent : undefined, transition: 'color .2s ease-out' }}>{acc}</span>{post}
+            </span>
+            <Track w={w} i={i} current={current} />
           </button>
-        ))}
-      </div>
-      <p className="wt-mobile-label" aria-live="polite">
-        <span style={{ color: '#6A6C73' }}>{w.chapter + 1}/{CHAPTERS.length}</span>{'\u2002'}{CHAPTERS[w.chapter].label}
-      </p>
+        )
+      })}
     </div>
   )
 }

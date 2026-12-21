@@ -177,8 +177,7 @@ function Hero({ m }) {
         <motion.span style={{ display: 'block' }} className="amber" {...rise(0.17, 22)}>It’s kept.</motion.span>
       </h1>
       <motion.p {...rise(0.3, 10)} style={{ fontSize: m ? 17 : 18, lineHeight: '28px', color: 'var(--muted)', maxWidth: 400 }}>
-        A thought shows up while you work: a todo, an idea, a reply you owe someone. Drop it into pmdr and get back to
-        what you were doing. It’s kept, and your agent can take it from there.
+        A todo, an idea, a reply you owe someone. Drop it into pmdr and keep your focus. Your agent takes it from there.
       </motion.p>
       <motion.div {...rise(0.38, 6)} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <motion.a href="#get" className="cta" whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>Get pmdr</motion.a>
@@ -195,7 +194,7 @@ function Hero({ m }) {
       <section style={{ padding: '120px 20px 72px', display: 'flex', flexDirection: 'column', gap: 48 }}>
         {copy}
         <HeroScreen />
-        <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>Tap the timer in the menu bar, or drag the floating one.</p>
+        <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>Tap the box to drop your own thought, or a line to jump to it.</p>
       </section>
     )
   }
@@ -610,7 +609,7 @@ function NoteAnatomy({ m, skill }) {
             <p style={{ fontSize: m ? 20 : 22, lineHeight: '28px', fontWeight: 300, letterSpacing: '-0.01em' }}>Call the dentist back</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <span ref={(el) => (chips.current[0] = el)} className="tag mono" style={{ color: AMBER, fontSize: 12 }}>10:14</span>
-              <span ref={(el) => (chips.current[1] = el)} className="tag">During: Project proposal</span>
+              <span ref={(el) => (chips.current[1] = el)} className="tag">During: Proposal</span>
               <span ref={(el) => (chips.current[2] = el)} className="tag">Home</span>
             </div>
             {/* The reply row opens and closes in place; switching skills crossfades inside it.
