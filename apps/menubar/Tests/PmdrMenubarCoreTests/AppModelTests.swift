@@ -393,6 +393,32 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.status, cli)
     }
 
+    func test_focus_mode_follows_start_and_stop() async {
+        let runner = RecordingShortcutRunner()
+        let focusMode = FocusModeController(
+            runner: runner,
+            focusStatus: StubFocusStatus(focused: false),
+            shortcuts: { FocusModeShortcuts(on: "On", off: "Off") }
+        )
+        let model = AppModel(
+            commands: commands,
+            focusMode: focusMode,
+            now: { [unowned self] in self.clock },
+            scheduleTick: ticks.schedule,
+            lastProjectReader: { nil }
+        )
+
+        await commands.set(status: .running(active()))
+        await model.start(project: nil).value
+        await focusMode.update(for: model.status).value
+        XCTAssertEqual(runner.runs, ["On"])
+
+        await commands.set(status: .idle())
+        await model.poll()
+        await focusMode.update(for: model.status).value
+        XCTAssertEqual(runner.runs, ["On", "Off"])
+    }
+
     func test_start_without_project_forces_unassigned() async {
         let model = makeModel()
         await model.start(project: nil).value

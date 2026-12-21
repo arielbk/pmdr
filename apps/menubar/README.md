@@ -53,6 +53,8 @@ PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/windows" scripts/menubar-test.
 
 Automatic breaks are off by default. In Settings → Timer, turn on **Start breaks automatically** to start a fresh break when the menu bar app observes focus ending. A break already waiting on launch or more than ten seconds old still waits for you. This Mac preference leaves CLI-only behavior unchanged.
 
+pmdr can turn on a macOS Focus while you focus. macOS has no API for setting a Focus, so pmdr runs two Shortcuts you make with the **Set Focus** action, one to turn it on and one to turn it off. Pick them in Settings → Focus. pmdr runs the first when a focus block starts and the second when it ends, is stopped, or you quit. A paused focus block keeps Focus on. If a Focus is already on when a block starts, pmdr leaves it alone and doesn't turn it off later. To tell, it asks once for Focus Status access. This only works while the menu bar app is running, and a block that ends on its own can take up to 5 seconds to switch.
+
 A side-by-side preview build can pass `PMDR_APP_ID=dev.pmdr.bezelpreview` to xcodebuild for independent notification permissions and app preferences. Quit the other copy first. Both use the same CLI session, projects, timer durations and global shortcuts.
 
 ## Keys

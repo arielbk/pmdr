@@ -11,6 +11,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
     private var client: PmdrClient!
     private var model: AppModel!
+    private var focusMode: FocusModeController?
     private var statusItemController: StatusItemController?
     private var floatingTimerPanelController: FloatingTimerPanelController?
     private var capturePanelController: CapturePanelController?
@@ -36,9 +37,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
         )
         self.client = client
         let presenter = UserNotificationsPresenter()
+        let focusMode = FocusModeController(
+            runner: CommandLineShortcutRunner(),
+            focusStatus: SystemFocusStatusReader(),
+            shortcuts: { FocusModeShortcuts.fromUserDefaults() }
+        )
+        self.focusMode = focusMode
         let model = AppModel(
             commands: client,
             notifier: PhaseNotifier(presenter: presenter, soundPlayer: NSSoundPlayer()),
+            focusMode: focusMode,
             autoStartBreaks: { UserDefaults.standard.bool(forKey: "autoStartBreaks") },
             lastProjectReader: AppModel.lastProjectFileReader(
                 home: client.environment["HOME"] ?? NSHomeDirectory()
@@ -65,6 +73,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
         Task { await model.requestNotificationAuthorization(presenter) }
         Task { try? await model.refresh() }
         Task { await loginItemToggle?.refresh() }
+    }
+
+    /// Give the Focus off Shortcut a moment to run so pmdr's Focus doesn't
+    /// outlive the app.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let focusMode else { return .terminateNow }
+        Task { @MainActor in
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await focusMode.release() }
+                group.addTask { try? await Task.sleep(nanoseconds: 3_000_000_000) }
+                await group.next()
+                group.cancelAll()
+            }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

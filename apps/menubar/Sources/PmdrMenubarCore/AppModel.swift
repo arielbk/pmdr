@@ -88,6 +88,7 @@ public final class AppModel {
     @ObservationIgnored private let commands: any PmdrCommanding
     @ObservationIgnored private let poller: StatusPoller
     @ObservationIgnored private var notifier: PhaseNotifier?
+    @ObservationIgnored private let focusMode: FocusModeController?
     @ObservationIgnored private let autoStartBreaks: () -> Bool
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async -> Void
@@ -101,6 +102,7 @@ public final class AppModel {
     /// - Parameters:
     ///   - commands: the CLI (`PmdrClient` in production).
     ///   - notifier: posts phase-end banners; gets the latest config on refresh.
+    ///   - focusMode: turns a macOS Focus on during focus phases.
     ///   - now: wall clock.
     ///   - scheduleTick: one-shot timer used for the per-second countdown tick.
     ///   - sleep: waits between polls.
@@ -108,6 +110,7 @@ public final class AppModel {
     public init(
         commands: any PmdrCommanding,
         notifier: PhaseNotifier? = nil,
+        focusMode: FocusModeController? = nil,
         now: @escaping () -> Date = Date.init,
         autoStartBreaks: @escaping () -> Bool = { false },
         scheduleTick: @escaping CountdownTickScheduler.Schedule = AppModel.runLoopSchedule,
@@ -119,6 +122,7 @@ public final class AppModel {
         self.commands = commands
         self.poller = StatusPoller(fetcher: commands)
         self.notifier = notifier
+        self.focusMode = focusMode
         self.autoStartBreaks = autoStartBreaks
         self.clock = now
         self.now = now()
@@ -527,6 +531,7 @@ public final class AppModel {
         now = clock()
         refreshLastUsedProject()
         tickScheduler?.reschedule(for: newStatus)
+        focusMode?.update(for: newStatus)
 
         // Only resume a fresh break following the exact focus we watched.
         // Never pick up an old pending break on launch or after sleep.

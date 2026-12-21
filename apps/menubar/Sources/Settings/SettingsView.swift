@@ -11,10 +11,15 @@ struct SettingsView: View {
     let model: SettingsModel
 
     @AppStorage("autoStartBreaks") private var autoStartBreaks = false
+    @AppStorage(FocusModeShortcuts.userDefaultsOnKey) private var focusOnShortcut = ""
+    @AppStorage(FocusModeShortcuts.userDefaultsOffKey) private var focusOffShortcut = ""
+    @State private var availableShortcuts: [String] = []
     @State private var isConfirmingRestore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isAtDefaults: Bool { model.isAtDefaults && !autoStartBreaks }
+    private var isAtDefaults: Bool {
+        model.isAtDefaults && !autoStartBreaks && focusOnShortcut.isEmpty && focusOffShortcut.isEmpty
+    }
 
     var body: some View {
         VStack(spacing: SettingsMetrics.sectionSpacing) {
@@ -48,6 +53,25 @@ struct SettingsView: View {
                     }
                     .help("Start a break when focus ends while the menu bar app is running.")
                 }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                SettingsSection("Focus") {
+                    SettingsCard {
+                        shortcutPickerRow("Turn Focus on with", selection: $focusOnShortcut, divided: false)
+                        shortcutPickerRow("Turn Focus off with", selection: $focusOffShortcut, divided: true)
+                    }
+                }
+                Text("Runs your Shortcuts as focus starts and ends. Make them in Shortcuts with the Set Focus action. pmdr leaves a Focus you turned on yourself alone.")
+                    .foregroundStyle(SettingsPalette.secondaryText)
+                    .font(SettingsFont.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, SettingsMetrics.headerInset)
+            }
+            .task { availableShortcuts = await CommandLineShortcutRunner.listShortcuts() }
+            .onChange(of: focusOnShortcut) { _, name in
+                // Needed to tell a Focus the user set from one pmdr set.
+                if !name.isEmpty { Task { _ = await SystemFocusStatusReader.requestAuthorization() } }
             }
 
             SettingsSection("Sounds") {
@@ -99,10 +123,12 @@ struct SettingsView: View {
         ) {
             Button("Restore Defaults", role: .destructive) {
                 autoStartBreaks = false
+                focusOnShortcut = ""
+                focusOffShortcut = ""
                 model.restoreDefaults()
             }
         } message: {
-            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks turn off. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
+            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks and Focus Shortcuts turn off. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
         }
     }
 
@@ -115,6 +141,24 @@ struct SettingsView: View {
             .toggleStyle(SwitchToggleStyle(tint: SettingsPalette.focus))
             .controlSize(.small)
             .labelsHidden()
+    }
+
+    private func shortcutPickerRow(_ title: String, selection: Binding<String>, divided: Bool) -> some View {
+        // Keep a saved name listed even if `shortcuts list` hasn't answered yet
+        // or the Shortcut was renamed, so the picker never shows a blank.
+        var names = availableShortcuts
+        if !selection.wrappedValue.isEmpty, !names.contains(selection.wrappedValue) {
+            names.insert(selection.wrappedValue, at: 0)
+        }
+        return SettingsRow(title, divided: divided) {
+            Picker(title, selection: selection) {
+                Text("None").tag("")
+                if !names.isEmpty { Divider() }
+                ForEach(names, id: \.self) { Text($0).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
     }
 
     private func numberRow(_ number: SettingsNumber, divided: Bool) -> some View {

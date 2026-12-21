@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
+	<key>NSFocusStatusUsageDescription</key>
+	<string>pmdr checks whether a Focus is already on, so it never turns off a Focus you set yourself.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
