@@ -278,9 +278,9 @@ function useFitHeight() {
 
 /**
  * On desktop the screen runs to the viewport edge. When the column is too narrow to show both
- * windows (the terminal ends at x 892), the whole desktop scales down rather than cutting it off.
+ * windows (the terminal ends at x 936), the whole desktop scales down rather than cutting it off.
  */
-const FIT_WIDTH = 940
+const FIT_WIDTH = 960
 function Fit({ height, children }) {
   const outer = useRef(null)
   const [width, setWidth] = useState(FIT_WIDTH)
@@ -354,7 +354,7 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
         </div>
       </div>
 
-      <Doc w={w} beat={beat} />
+      <Doc m={m} w={w} beat={beat} />
       <Terminal m={m} beat={beat} kept={kept} />
 
       {/* The capture box: the demo typing, or you */}
@@ -392,15 +392,15 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
 const Bar = ({ w, h = 6, r = 3 }) => <div style={{ width: w, height: h, borderRadius: r, background: '#3a3c42', flexShrink: 0 }} />
 
 /** The proposal being written. Its last paragraph grows under a caret, beat after beat. */
-function Doc({ w, beat }) {
+function Doc({ m, w, beat }) {
   const line = (width, k) => <div key={k} style={{ width: `${width}%`, height: 9, borderRadius: 5, background: '#2a2c32', flexShrink: 0 }} />
   return (
-    <div style={{ position: 'absolute', left: 32, top: 62, width: 520, height: 600, zIndex: 1, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
+    <div style={{ position: 'absolute', left: 32, top: 62, width: m ? 340 : 480, height: 600, zIndex: 1, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
       <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderBottom: '1px solid #222429' }}>
         <Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} />
         <span style={{ flex: 1, textAlign: 'center', color: '#8a8c93', fontSize: 13, fontFamily: 'Inter, system-ui' }}>{PROJECT}</span>
       </div>
-      <div style={{ padding: '48px 56px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: m ? '40px' : '48px 56px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <p style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, fontFamily: 'Inter, system-ui', color: INK }}>{PROJECT}</p>
         <div style={{ height: 8 }} />
         {[100, 94, 98, 60].map(line)}
@@ -443,7 +443,10 @@ function Kept({ count }) {
 
 const MONO = '"Geist Mono", ui-monospace, monospace'
 
-/** Your agent's terminal. It waits behind the doc, then comes forward and reads what you dropped. */
+/**
+ * Your agent's terminal, beside the doc rather than over it. It doesn't come forward or ask
+ * for you: it reads what you dropped while you keep writing, and it's there when you look.
+ */
 function Terminal({ m, beat, kept }) {
   const reduce = useReducedMotion()
   const forward = beat.i === 2
@@ -462,9 +465,9 @@ function Terminal({ m, beat, kept }) {
   return (
     <motion.div
       initial={false}
-      animate={{ opacity: forward ? 1 : 0.72, y: forward || reduce ? 0 : 10, scale: forward || reduce ? 1 : 0.985 }}
+      animate={{ opacity: forward ? 1 : 0.8 }}
       transition={{ duration: 0.45, ease: EASE_OUT }}
-      style={{ position: 'absolute', left: m ? 330 : 452, top: 230, width: 440, zIndex: forward ? 3 : 0, borderRadius: 12, overflow: 'clip', background: '#0C0D10', boxShadow: '0 0 0 1px #2A2C32, 0 30px 80px #000000A0' }}
+      style={{ position: 'absolute', left: m ? 384 : 544, top: 230, width: m ? 388 : 392, zIndex: 3, borderRadius: 12, overflow: 'clip', background: '#0C0D10', boxShadow: '0 0 0 1px #2A2C32, 0 30px 80px #000000A0' }}
     >
       <div style={{ height: 36, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', borderBottom: '1px solid #1E2026' }}>
         <Bar w={11} h={11} r={6} /><Bar w={11} h={11} r={6} /><Bar w={11} h={11} r={6} />
