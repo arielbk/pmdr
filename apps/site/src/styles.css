@@ -145,6 +145,9 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 @media (hover: hover) and (pointer: fine) {
   .skill-row:hover, .skill-row[data-on] { padding-left: 8px; }
 }
+/* Lines only between skills, none above the first or under the last. */
+.skill-row:first-child { border-top: 0; padding-top: 0; }
+.skill-row:last-child { padding-bottom: 0; }
 .skill-row:focus-visible { outline: 1px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
 
 .npm-pill {

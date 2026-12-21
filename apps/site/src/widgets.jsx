@@ -301,7 +301,32 @@ export function Check({ color = 'var(--amber)', draw = false, delay = 0 }) {
 
 /* ───────────────────────── Step 3: hand it to your agent ───────────────────────── */
 
+/** A message from your agent: the ring, an optional who-and-when line, and what it says. */
+export function AgentMessage({ label, children, on = true, delay = 0, style }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={on ? { opacity: 1, y: 0 } : {}}
+      transition={{ duration: 0.6, ease: EASE_OUT, delay }}
+      style={{ background: '#17191d', boxShadow: '0 0 0 1px #26282e, 0 16px 32px #00000066', borderRadius: 16, padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'flex-start', ...style }}
+    >
+      <motion.svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0, marginTop: 2 }}
+        animate={on ? { rotate: 360 } : {}} transition={{ duration: 1.2, ease: EASE_OUT, delay }}>
+        <circle cx="9" cy="9" r="7" fill="none" stroke="#2F4A63" strokeWidth="2" />
+        <circle cx="9" cy="9" r="7" transform="rotate(-90 9 9)" fill="none" stroke="var(--sky)" strokeWidth="2" strokeLinecap="round" strokeDasharray="44" strokeDashoffset="14" />
+      </motion.svg>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+        {label && <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--dim)' }}>{label}</span>}
+        <div style={{ fontSize: 15, lineHeight: '22px', color: 'var(--text)' }}>{children}</div>
+      </div>
+    </motion.div>
+  )
+}
+
+/** Drop it, it goes to your agent, and by your break it comes back ready. */
 export function Handoff() {
+  const ref = useRef(null)
+  const seen = useInView(ref, { once: true, margin: '0px 0px -20% 0px' })
   const reduce = useReducedMotion()
   const [flying, setFlying] = useState([]) // one dot per click, each on its own trip
   const [arrived, setArrived] = useState(0)
@@ -318,6 +343,7 @@ export function Handoff() {
   }
   const dot = { position: 'absolute', top: 15, left: 0, width: 6, height: 6, background: 'var(--amber)' }
   return (
+    <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 28 }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
       <motion.button
         onClick={send}
@@ -371,6 +397,10 @@ export function Handoff() {
           </AnimatePresence>
         </div>
       </div>
+    </div>
+      <AgentMessage on={seen} delay={reduce ? 0 : 1.4} label="Your agent, on your break" style={{ maxWidth: 400 }}>
+        The dentist is open until 17:00 and you’re free at 16:30. Want me to put the call in?
+      </AgentMessage>
     </div>
   )
 }
