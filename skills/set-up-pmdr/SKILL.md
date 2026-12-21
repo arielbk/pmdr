@@ -9,7 +9,7 @@ pmdr collects the user's stray thoughts, stamped with what they were focusing on
 
 ## 1. Check pmdr
 
-Run `pmdr --version`. If it's missing, tell the user to install it (`npm install -g @arielbk/pmdr`, then `pmdr setup`) and stop. Make sure the `pmdr-cli` skill is installed too: it's the command reference the other skills rely on.
+Run `pmdr --version`. If it's missing, tell the user to install it (`npm install -g @pmdr/cli`, then `pmdr setup`) and stop. Make sure the `pmdr-cli` skill is installed too: it's the command reference the other skills rely on.
 
 ## 2. Ask how they work
 
