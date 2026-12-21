@@ -97,13 +97,13 @@ export function Ticker({ value }) {
 
 /* ───────────────────────── Seen: the ping stream ───────────────────────── */
 
-// Four plain pings, half from your agent, half from your own head. Kept short on purpose:
-// it should read as a nudge, not a wall of data.
+// Four nags from your own head across one morning. The dentist comes back: an open loop
+// keeps tapping until it's somewhere safe. Kept short: a nudge, not a wall of data.
 const PINGS = [
-  { c: SKY, who: 'Your agent', t: 'Done. Can you take a look?' },
-  { c: AMBER, who: 'You', t: 'Wait, did I call the dentist?' },
-  { c: SKY, who: 'Your agent', t: 'Need your OK to keep going' },
-  { c: AMBER, who: 'You', t: 'Ooh, idea for the weekend' },
+  { c: AMBER, who: '10:12', t: 'Call the dentist back' },
+  { c: AMBER, who: '10:31', t: 'Did I ever reply to Sam?' },
+  { c: AMBER, who: '10:48', t: 'Dentist. Before they close.' },
+  { c: AMBER, who: '11:05', t: 'Ooh, idea for the weekend' },
 ]
 const OFFSETS = [0, 64, 24, 96]
 const FADES = [1, 1, 0.8, 0.6]
@@ -142,7 +142,9 @@ export function PingStream() {
   const firstDelays = [0, 0.14, 0.25, 0.34]
 
   return (
-    <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: m ? 10 : 14, minHeight: m ? 190 : 202, width: '100%' }}>
+    <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '100%' }}>
+      {/* The stack keeps its full four-ping height, so the hint below never moves, even with every ping let go. */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: m ? 10 : 14, height: m ? 190 : 202, width: '100%' }}>
       <AnimatePresence mode="popLayout" initial={false}>
         {ids.map((id, i) => {
           const p = PINGS[id]
@@ -168,13 +170,16 @@ export function PingStream() {
           )
         })}
       </AnimatePresence>
-      <AnimatePresence>
-        {let_ > 0 && (
-          <motion.span key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ fontSize: 13, color: '#6e7078', marginTop: 4 }}>
-            {let_ === 1 ? 'Let it go. It’s kept.' : `${let_} let go. Feels good, right?`}
-          </motion.span>
-        )}
-      </AnimatePresence>
+      </div>
+      <div style={{ height: 18, marginTop: m ? 14 : 18 }}>
+        <AnimatePresence>
+          {let_ > 0 && (
+            <motion.span key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'block', fontSize: 13, lineHeight: '18px', color: '#6e7078' }}>
+              {let_ === 1 ? 'Let it go. It’s kept.' : `${let_} let go. Feels good, right?`}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }
