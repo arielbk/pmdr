@@ -78,8 +78,8 @@ function Logo() {
     >
       <svg width="18" height="18" viewBox="0 0 18 18">
         <circle cx="9" cy="9" r="7.5" fill="none" stroke="#2A2C32" strokeWidth="1.5" />
-        <motion.circle cx="9" cy="9" r="7.5" transform="rotate(-90 9 9)" fill="none" strokeWidth="1.5" strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: t.frac, stroke: t.accent }} transition={{ duration: 0.9, ease: EASE_OUT }} />
+        <circle cx="9" cy="9" r="7.5" transform="rotate(-90 9 9)" fill="none" strokeWidth="1.5" strokeLinecap="round"
+          pathLength="1" strokeDasharray="1" strokeDashoffset={1 - t.frac} stroke={t.accent} />
       </svg>
     </motion.button>
   )

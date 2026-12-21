@@ -26,7 +26,6 @@ const init = {
   phase: 'focus', // 'focus' | 'break'
   breakReady: false,
   remaining: 18 * 60 + 42,
-  tickAt: Date.now(),
   done: 2,
   project: PROJECTS[0].name,
   projects: PROJECTS,
@@ -48,12 +47,11 @@ function finish(s) {
   return idle(s)
 }
 
-function reducer(s0, a) {
-  const s = a.type === 'tick' ? s0 : { ...s0, tickAt: Date.now() }
+function reducer(s, a) {
   switch (a.type) {
     case 'tick':
       if (s.status !== 'running') return s
-      return s.remaining <= 1 ? { ...finish(s), tickAt: Date.now() } : { ...s, remaining: s.remaining - 1, tickAt: Date.now() }
+      return s.remaining <= 1 ? finish(s) : { ...s, remaining: s.remaining - 1 }
     case 'primary':
     case 'toggle':
       if (s.status === 'idle') return { ...s, status: 'running', phase: 'focus', remaining: FOCUS }

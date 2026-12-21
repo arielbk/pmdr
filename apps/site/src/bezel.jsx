@@ -14,29 +14,6 @@ const MOON = '#9CC3E0'
 /** Animation.smooth(duration:) is a critically damped spring. */
 const smooth = (duration) => ({ type: 'spring', bounce: 0, duration })
 
-/* ───────────────────────── Live progress ───────────────────────── */
-
-/** The dial redraws between the 1 Hz ticks, like BezelDial's TimelineView. */
-function useLiveFrac(t) {
-  const reduce = useReducedMotion()
-  const live = t.running && !reduce
-  const [, force] = useState(0)
-  useEffect(() => {
-    if (!live) return
-    let id
-    let last = 0
-    const loop = (ts) => {
-      if (ts - last > 33) { last = ts; force((n) => n + 1) }
-      id = requestAnimationFrame(loop)
-    }
-    id = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(id)
-  }, [live])
-  if (!live) return t.frac
-  const left = t.remaining - (Date.now() - t.tickAt) / 1000
-  return Math.min(1, Math.max(0, left / t.total))
-}
-
 /** Animates a number the way SwiftUI interpolates a frame. */
 function useAnimatedNumber(target, transition) {
   const [v, setV] = useState(target)
@@ -66,13 +43,12 @@ function tickColor(phase, remaining, compact) {
 /** A clockwise arc from noon. 25 ticks for focus, 5 for a break; three densities by size. */
 export function BezelDial({ d }) {
   const t = useTimer()
-  const live = useLiveFrac(t)
   const phase = t.bezel
   const compact = d <= 96
   const hover = d <= 64
   const radius = d / 2 - (compact ? 2 : 5)
   const c = d / 2
-  const fraction = phase === 'idle' ? 0 : live
+  const fraction = phase === 'idle' ? 0 : t.frac
   const moon = compact && phase === 'break'
   const pt = (turn, r) => [c + r * Math.sin(turn * 2 * Math.PI), c - r * Math.cos(turn * 2 * Math.PI)]
   const track = compact ? (moon ? '#23262C' : '#2A2C32') : '#41434B'
@@ -123,8 +99,7 @@ export function MenuBarItem() {
             {t.frac > 0 && (
               <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeLinecap="round"
                 strokeOpacity={dimmed ? 0.55 : 1} strokeWidth={dimmed ? 1.5 : hairline ? 1 : 2}
-                strokeDasharray={circ} strokeDashoffset={circ * (1 - t.frac)} transform="rotate(-90 8 8)"
-                style={{ transition: 'stroke-dashoffset 1s linear' }} />
+                strokeDasharray={circ} strokeDashoffset={circ * (1 - t.frac)} transform="rotate(-90 8 8)" />
             )}
             {dimmed && (
               <>
@@ -524,7 +499,7 @@ function CaptureRing() {
       <circle cx="7" cy="7" r="5.5" fill="none" stroke="#4B4D55" strokeWidth="1.5" />
       {!t.idle && (
         <circle cx="7" cy="7" r="5.5" fill="none" stroke={t.accent} strokeWidth="1.5" strokeLinecap="round"
-          strokeDasharray={circ} strokeDashoffset={circ * (1 - t.frac)} transform="rotate(-90 7 7)" style={{ transition: 'stroke-dashoffset 1s linear, stroke .3s' }} />
+          strokeDasharray={circ} strokeDashoffset={circ * (1 - t.frac)} transform="rotate(-90 7 7)" style={{ transition: 'stroke .3s' }} />
       )}
     </svg>
   )
