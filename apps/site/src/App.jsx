@@ -751,8 +751,11 @@ function Waitlist() {
           </motion.form>
         )}
       </AnimatePresence>
-      {state === 'error' && (
-        <p role="alert" style={{ fontSize: 13, lineHeight: '18px', color: 'var(--amber)' }}>That didn’t go through. Check the address and try again.</p>
+      {/* One caption slot, like the one under the install command: privacy, or the error in its place. */}
+      {state === 'error' ? (
+        <p role="alert" style={{ fontSize: 14, lineHeight: '20px', color: 'var(--amber)' }}>That didn’t go through. Check the address and try again.</p>
+      ) : state !== 'done' && (
+        <p style={{ fontSize: 14, lineHeight: '20px', color: 'var(--faint)' }}>One email when it ships. Never shared.</p>
       )}
     </div>
   )
