@@ -575,7 +575,7 @@ function NoteAnatomy({ m }) {
   )
 }
 
-function SkillList({ skill, setSkill }) {
+function SkillList({ m, skill, setSkill }) {
   return (
     <Reveal delay={0.15} y={8} style={{ width: '100%', maxWidth: 500, paddingTop: 12 }}>
       <div onMouseLeave={() => setSkill(null)}>
@@ -587,8 +587,10 @@ function SkillList({ skill, setSkill }) {
             onFocus={() => setSkill(k.name)}
             onClick={() => setSkill((s) => (s === k.name ? null : k.name))}
             data-on={skill === k.name || undefined}
+            // On phones the name sits over its line, so the description gets the full width.
+            style={m ? { flexDirection: 'column', alignItems: 'flex-start', gap: 2 } : undefined}
           >
-            <span style={{ width: 150, flexShrink: 0, fontSize: 15, lineHeight: '20px', color: k.own ? AMBER : SKY }}>{k.name}</span>
+            <span style={{ width: m ? 'auto' : 150, flexShrink: 0, fontSize: 15, lineHeight: '20px', color: k.own ? AMBER : SKY }}>{k.name}</span>
             <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--muted)' }}>{k.does}</span>
           </button>
         ))}
@@ -640,7 +642,7 @@ function Toolkit({ m }) {
       pmdr comes with agent skills. Your agent sets them up around how you work.
     </Reveal>
   )
-  const list = <SkillList skill={skill} setSkill={setSkill} />
+  const list = <SkillList m={m} skill={skill} setSkill={setSkill} />
   const spine = (nodes) => <Spine fill={`linear-gradient(${SKY}, ${AMBER})`} nodes={nodes} />
   if (m) {
     return (
