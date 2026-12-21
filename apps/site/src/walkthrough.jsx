@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'motion/react'
-import { EASE_OUT, useMobile } from './thread'
+import { EASE_OUT, useMobile, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
 import { CapturePanel, MenuBarItem, Popover } from './bezel'
 
@@ -83,6 +83,9 @@ function beatAt(t) {
 
 /* ───────────────────────── The clock ───────────────────────── */
 
+/** The script's ms run at this rate: 0.75 plays the 11s script over ~14.7s, which reads at a calmer pace. */
+const PACE = 0.75
+
 function useWalkthrough(playing, reduce) {
   const time = useMotionValue(reduce ? restAt(2) : 0)
 
@@ -92,7 +95,7 @@ function useWalkthrough(playing, reduce) {
     let last = null
     const loop = (ts) => {
       // Clamp the step so a backgrounded tab doesn't skip a beat on return.
-      if (last != null) time.set((time.get() + Math.min(ts - last, 100)) % TOTAL)
+      if (last != null) time.set((time.get() + Math.min(ts - last, 100) * PACE) % TOTAL)
       last = ts
       id = requestAnimationFrame(loop)
     }
@@ -140,6 +143,7 @@ function useClock() {
 
 function Walkthrough({ page }) {
   const m = useMobile()
+  const stacked = useStacked()
   const reduce = !!useReducedMotion()
   const t = useTimer() // the scene's own timer
   const root = useRef(null)
@@ -228,7 +232,7 @@ function Walkthrough({ page }) {
 
   const height = useFitHeight()
   const screen = (
-    <Screen m={m} height={m ? 640 : height} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
+    <Screen m={stacked} height={stacked ? 640 : height} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
       live={live} draft={draft} setDraft={setDraft} goLive={goLive} submit={submit} cancel={cancel} kept={kept} />
   )
   const story = <StoryLine m={m} w={w} jump={jump} />
@@ -236,20 +240,20 @@ function Walkthrough({ page }) {
 
   return (
     <div ref={root} onPointerDownCapture={onPointerDownCapture}
-      style={m ? { display: 'flex', flexDirection: 'column', gap: 20 } : { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
-      {m ? <Scaled>{screen}</Scaled> : <Fit height={height}>{screen}</Fit>}
+      style={stacked ? { display: 'flex', flexDirection: 'column', gap: m ? 20 : 28, width: '100%', maxWidth: 760 } : { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
+      {stacked ? <Scaled>{screen}</Scaled> : <Fit height={height}>{screen}</Fit>}
       {story}
     </div>
   )
 }
 
-/** On mobile the desktop is cropped to the interesting middle and scaled to fit; it all still works. */
+/** Stacked, the desktop is cropped to the interesting middle and scaled to fit (never up); it all still works. */
 function Scaled({ children }) {
   const outer = useRef(null)
   const [scale, setScale] = useState(1)
   useLayoutEffect(() => {
     const el = outer.current
-    const ro = new ResizeObserver(() => setScale(el.offsetWidth / 760))
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.offsetWidth / 760)))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -478,15 +482,17 @@ function StoryLine({ m, w, jump }) {
   const cur = w.beat.i
   return (
     <div data-story role="group" aria-label="The loop, in three beats"
-      style={{ display: 'flex', flexWrap: m ? 'wrap' : 'nowrap', gap: m ? '12px 20px' : 28, paddingLeft: m ? 0 : 4 }}>
+      style={m
+        ? { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 }
+        : { display: 'flex', flexWrap: 'wrap', gap: '16px 28px', paddingLeft: 4 }}>
       {BEATS.map((b, i) => {
         const current = i === cur
         const [pre, acc, post] = b.parts
         return (
           <button key={i} className={`story-beat${current ? ' is-current' : ''}`} onClick={() => jump(i)}
             aria-current={current ? 'step' : undefined} aria-label={b.text}
-            style={{ display: 'flex', flexDirection: 'column', gap: m ? 8 : 10, textAlign: 'left' }}>
-            <span className="story-label" style={{ fontSize: m ? 17 : 20, lineHeight: m ? '24px' : '28px' }}>
+            style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: m ? 8 : 10, textAlign: 'left' }}>
+            <span className="story-label" style={{ fontSize: m ? 15 : 20, lineHeight: m ? '20px' : '28px', textWrap: 'balance' }}>
               {pre}<span style={{ color: current ? b.accent : undefined, transition: 'color .2s ease-out' }}>{acc}</span>{post}
             </span>
             <Track w={w} i={i} current={current} />

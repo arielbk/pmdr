@@ -3,17 +3,21 @@ import { motion, useScroll, useTransform, useMotionValueEvent, useReducedMotion 
 
 export const EASE_OUT = [0.23, 1, 0.32, 1]
 
-const MQ = '(max-width: 860px)'
-export function useMobile() {
-  const [m, setM] = useState(() => window.matchMedia(MQ).matches)
+function useMedia(q) {
+  const [m, setM] = useState(() => window.matchMedia(q).matches)
   useEffect(() => {
-    const mq = window.matchMedia(MQ)
+    const mq = window.matchMedia(q)
     const on = () => setM(mq.matches)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
-  }, [])
+  }, [q])
   return m
 }
+export const useMobile = () => useMedia('(max-width: 860px)')
+/** The hero goes side by side only when the demo can sit beside the copy at a readable size. */
+export const useStacked = () => useMedia('(max-width: 1023px)')
+/** Between that and a full desktop, the hero's copy column tightens to give the demo room. */
+export const useCompact = () => useMedia('(max-width: 1199px)')
 
 // Where the "reading line" sits. The thread fills up to here and nodes light as they cross it.
 const LINE = '62%'

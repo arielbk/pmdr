@@ -1,6 +1,6 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import { EASE_OUT, Reveal, Spine, useMobile } from './thread'
+import { EASE_OUT, Reveal, Spine, useCompact, useMobile, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
 import { CaptureField, CaptureOverlay, Check, Handoff, HeroScreen, LetGo, PingStream, TimerPill } from './widgets'
 
@@ -170,9 +170,11 @@ function Hero({ m }) {
     transition: { duration: 0.8, ease: EASE_OUT, delay },
   })
   const t = useTimer()
+  const stacked = useStacked()
+  const tight = useCompact() && !stacked
   const copy = (
-    <div style={{ width: m ? '100%' : 440, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: m ? 24 : 36 }}>
-      <h1 className="display" style={{ fontSize: m ? 64 : 104, lineHeight: m ? '62px' : '100px', letterSpacing: '-0.045em' }}>
+    <div style={{ width: m ? '100%' : tight ? 360 : 440, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: m ? 24 : 36 }}>
+      <h1 className="display" style={{ fontSize: m ? 64 : tight ? 84 : 104, lineHeight: m ? '62px' : tight ? '82px' : '100px', letterSpacing: '-0.045em' }}>
         <motion.span style={{ display: 'block' }} {...rise(0.05, 22)}><LetGo text="Let it go." /></motion.span>
         <motion.span style={{ display: 'block' }} className="amber" {...rise(0.17, 22)}>It’s kept.</motion.span>
       </h1>
@@ -189,12 +191,13 @@ function Hero({ m }) {
       </motion.div>
     </div>
   )
-  if (m) {
+  // Too narrow to sit the demo beside the copy at a readable size: copy, then the demo under it.
+  if (stacked) {
     return (
-      <section style={{ padding: '120px 20px 72px', display: 'flex', flexDirection: 'column', gap: 48 }}>
+      <section style={{ padding: m ? '120px 20px 72px' : '152px 48px 120px', display: 'flex', flexDirection: 'column', gap: m ? 48 : 64 }}>
         {copy}
         <HeroScreen />
-        <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>Tap the box to drop your own thought, or a line to jump to it.</p>
+        {m && <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>Tap the box to drop your own thought, or a line to jump to it.</p>}
       </section>
     )
   }
