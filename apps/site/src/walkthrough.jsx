@@ -225,8 +225,9 @@ function Walkthrough({ page }) {
     w.jump(1)
   }, [page.notes])
 
+  const height = useFitHeight()
   const screen = (
-    <Screen m={m} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
+    <Screen m={m} height={m ? 640 : height} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
       live={live} draft={draft} setDraft={setDraft} goLive={goLive} submit={submit} cancel={cancel} kept={kept} />
   )
   const story = <StoryLine m={m} w={w} jump={jump} />
@@ -234,8 +235,8 @@ function Walkthrough({ page }) {
 
   return (
     <div ref={root} onPointerDownCapture={onPointerDownCapture}
-      style={m ? { display: 'flex', flexDirection: 'column', gap: 20 } : { flex: '1 0 980px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
-      {m ? <Scaled>{screen}</Scaled> : screen}
+      style={m ? { display: 'flex', flexDirection: 'column', gap: 20 } : { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
+      {m ? <Scaled>{screen}</Scaled> : <Fit height={height}>{screen}</Fit>}
       {story}
     </div>
   )
@@ -258,9 +259,48 @@ function Scaled({ children }) {
   )
 }
 
+/**
+ * The screen's height in design px: as tall as the design (700), but short enough that the
+ * story line under it is in the first screenful. Shorter screens crop the doc's foot, not the story.
+ */
+const HERO_TOP = 136 // .hero's padding-top
+const BELOW = 28 + 38 + 32 // gap, story line, a little air
+function useFitHeight() {
+  const get = () => Math.round(Math.min(700, Math.max(500, window.innerHeight - HERO_TOP - BELOW)))
+  const [h, setH] = useState(get)
+  useEffect(() => {
+    const on = () => setH(get())
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return h
+}
+
+/**
+ * On desktop the screen runs to the viewport edge. When the column is too narrow to show both
+ * windows (the terminal ends at x 892), the whole desktop scales down rather than cutting it off.
+ */
+const FIT_WIDTH = 940
+function Fit({ height, children }) {
+  const outer = useRef(null)
+  const [width, setWidth] = useState(FIT_WIDTH)
+  useLayoutEffect(() => {
+    const el = outer.current
+    const ro = new ResizeObserver(() => setWidth(el.offsetWidth))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const scale = Math.min(1, width / FIT_WIDTH)
+  return (
+    <div ref={outer} style={{ width: '100%', height: height * scale, position: 'relative' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: width / scale, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{children}</div>
+    </div>
+  )
+}
+
 /* ───────────────────────── The desktop ───────────────────────── */
 
-function Screen({ m, w, beat, menu, setMenu, log, setLog, live, draft, setDraft, goLive, submit, cancel, kept }) {
+function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, setDraft, goLive, submit, cancel, kept }) {
   const t = useTimer()
   const clock = useClock()
   const [nudge, setNudge] = useState(0) // bumps the menu-bar item when a thought lands
@@ -283,7 +323,7 @@ function Screen({ m, w, beat, menu, setMenu, log, setLog, live, draft, setDraft,
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 1, ease: EASE_OUT, delay: 0.15 }}
       style={{
-        position: 'relative', width: m ? 800 : '100%', height: m ? 640 : 700, overflow: 'clip',
+        position: 'relative', width: m ? 800 : '100%', height, overflow: 'clip',
         borderRadius: m ? 0 : '20px 0 0 20px', boxShadow: m ? 'none' : '0 0 0 1px #23252b',
         backgroundImage: 'radial-gradient(ellipse 120% 90% at 70% 0%, #1e2128 0%, #121418 55%, #0e0f12 100%)',
       }}
@@ -326,11 +366,11 @@ function Screen({ m, w, beat, menu, setMenu, log, setLog, live, draft, setDraft,
             ref={box}
             style={{ position: 'absolute', left: 56, top: 296, zIndex: 5 }}>
             {live ? (
-              <CapturePanel large value={draft} onChange={setDraft} onSubmit={submit} onCancel={cancel}
-                expanded={log} onToggle={() => setLog((x) => !x)} style={{ width: 400 }} />
+              <CapturePanel value={draft} onChange={setDraft} onSubmit={submit} onCancel={cancel}
+                expanded={log} onToggle={() => setLog((x) => !x)} />
             ) : (
               <div onClick={(e) => { if (!e.target.closest('button')) goLive() }} style={{ cursor: 'text' }}>
-                <CapturePanel demo large value={beat.text} expanded={log} onToggle={() => setLog((x) => !x)} style={{ width: 400 }} />
+                <CapturePanel demo value={beat.text} expanded={log} onToggle={() => setLog((x) => !x)} />
               </div>
             )}
           </motion.div>
@@ -340,7 +380,7 @@ function Screen({ m, w, beat, menu, setMenu, log, setLog, live, draft, setDraft,
         {beat.pill && !live && (
           <motion.div key="kept" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.25 } }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            style={{ position: 'absolute', left: 56, top: 312, zIndex: 5 }}>
+            style={{ position: 'absolute', left: 56, top: 304, zIndex: 5 }}>
             <Kept count={t.count} />
           </motion.div>
         )}

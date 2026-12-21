@@ -93,7 +93,7 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 .hero {
   position: relative;
   display: flex; align-items: center; gap: 72px; overflow: clip;
-  padding: 184px 0 180px max(48px, calc((100vw - 1440px) / 2 + 48px));
+  padding: 136px 0 180px max(48px, calc((100vw - 1440px) / 2 + 48px));
 }
 @media (min-width: 1800px) { .hero { gap: 120px; } }
 
