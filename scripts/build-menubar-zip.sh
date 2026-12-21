@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the macOS menubar app (Release, universal) and package it as the zip that
-# ships inside the @arielbk/pmdr npm package.
+# ships inside the @pmdr/cli npm package.
 #
 # Produces, in the output directory (default apps/cli/bundled-app):
 #   pmdr-app.zip   — ditto archive of pmdr.app, symlinks and ad-hoc signature intact

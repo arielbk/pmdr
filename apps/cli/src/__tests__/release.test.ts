@@ -75,7 +75,7 @@ describe("assertValidVersion", () => {
 describe("stampReleaseVersion", () => {
   it("writes the next version into apps/cli/package.json", () => {
     const repoRoot = makeRepoFixture({
-      name: "@arielbk/pmdr",
+      name: "@pmdr/cli",
       version: "0.1.0",
     });
 
@@ -84,19 +84,19 @@ describe("stampReleaseVersion", () => {
     expect(readCurrentVersion(repoRoot)).toBe("0.2.0");
   });
 
-  it("refuses to stamp a package that is not @arielbk/pmdr", () => {
+  it("refuses to stamp a package that is not @pmdr/cli", () => {
     const repoRoot = makeRepoFixture({ name: "cli", version: "0.1.0" });
 
     expect(() =>
       stampReleaseVersion({ repoRoot, nextVersion: "0.2.0" }),
-    ).toThrow(/@arielbk\/pmdr/);
+    ).toThrow(/@pmdr\/cli/);
   });
 });
 
 describe("stampVersion", () => {
   it("writes the version into both the CLI and menubar manifests", () => {
     const repoRoot = makeRepoFixture({
-      name: "@arielbk/pmdr",
+      name: "@pmdr/cli",
       version: "0.3.0",
     });
     withMenubarSources(repoRoot, "0.1.2");
@@ -109,7 +109,7 @@ describe("stampVersion", () => {
 
   it("leaves the rest of the menubar manifest byte-identical", () => {
     const repoRoot = makeRepoFixture({
-      name: "@arielbk/pmdr",
+      name: "@pmdr/cli",
       version: "0.3.0",
     });
     const projectPath = withMenubarSources(repoRoot, "0.1.2");
@@ -121,7 +121,7 @@ describe("stampVersion", () => {
 
   it("is a no-op when the version is already stamped", () => {
     const repoRoot = makeRepoFixture({
-      name: "@arielbk/pmdr",
+      name: "@pmdr/cli",
       version: "0.3.0",
     });
     const projectPath = withMenubarSources(repoRoot, "0.1.2");
@@ -141,7 +141,7 @@ describe("stampVersion", () => {
 
   it("refuses a menubar manifest with no MARKETING_VERSION", () => {
     const repoRoot = makeRepoFixture({
-      name: "@arielbk/pmdr",
+      name: "@pmdr/cli",
       version: "0.3.0",
     });
     mkdirSync(join(repoRoot, "apps/menubar"), { recursive: true });
@@ -169,7 +169,7 @@ describe("createReleaseCommands", () => {
       "npm",
       "npm",
     ]);
-    expect(commands[0]?.args).toEqual(["--filter", "@arielbk/pmdr", "build"]);
+    expect(commands[0]?.args).toEqual(["--filter", "@pmdr/cli", "build"]);
     expect(commands[2]?.args).toEqual(["publish", "--access", "public"]);
     expect(commands[2]?.cwd).toBe(join("/repo", "apps/cli"));
   });
@@ -200,7 +200,7 @@ describe("the release:version script", () => {
 });
 
 describe("publishable CLI package", () => {
-  it("declares @arielbk/pmdr as a public package with the built bin", () => {
+  it("declares @pmdr/cli as a public package with the built bin", () => {
     const packageJson = JSON.parse(
       readFileSync(join(__dirname, "../../package.json"), "utf8"),
     ) as {
@@ -212,7 +212,7 @@ describe("publishable CLI package", () => {
       files?: string[];
     };
 
-    expect(packageJson.name).toBe("@arielbk/pmdr");
+    expect(packageJson.name).toBe("@pmdr/cli");
     expect(packageJson.version).toMatch(/^\d+\.\d+\.\d+(-[\w.]+)?$/);
     expect(packageJson.private).not.toBe(true);
     expect(packageJson.bin?.pmdr).toBe("dist/index.js");

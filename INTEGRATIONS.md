@@ -25,7 +25,7 @@ session someone started before they thought to time it.
 agent directory on the machine to install it into.
 
 **Keep it in step with the CLI.** The skill is pinned to the commit it was
-fetched from, so upgrading `@arielbk/pmdr` does not update it — and a stale
+fetched from, so upgrading `@pmdr/cli` does not update it — and a stale
 skill will confidently tell an agent about commands that no longer exist. After
 a CLI upgrade:
 

@@ -1,9 +1,9 @@
 ---
 name: release
-description: Cut a new release of @arielbk/pmdr — stamp the version, publish to npm, tag, and create the GitHub release. Use when the user says "create a release", "cut a release", "release pmdr", "publish a new version", or "bump and publish". Maintainer-only; this repo's release flow lives in apps/cli/src/release.ts.
+description: Cut a new release of @pmdr/cli — stamp the version, publish to npm, tag, and create the GitHub release. Use when the user says "create a release", "cut a release", "release pmdr", "publish a new version", or "bump and publish". Maintainer-only; this repo's release flow lives in apps/cli/src/release.ts.
 ---
 
-# Release @arielbk/pmdr
+# Release @pmdr/cli
 
 Cut a new release: stamp the version, commit, and push a `vX.Y.Z` tag.
 `.github/workflows/release.yml` does the rest — builds the app zip on macOS,
@@ -40,7 +40,7 @@ the working-tree state.
 ## Steps (default: tag-triggered CI)
 
 1. **Pick the exact next version.** Check what is published
-   (`npm view @arielbk/pmdr version`) and what changed since the last tag
+   (`npm view @pmdr/cli version`) and what changed since the last tag
    (`git log "$(git describe --tags --abbrev=0)"..HEAD --oneline`). Feature
    work → minor; fixes only → patch. Confirm the number with the user.
 
@@ -71,7 +71,7 @@ the working-tree state.
    gh release edit vX.Y.Z --notes-file <notes>
    ```
 
-5. **Verify** with `npm view @arielbk/pmdr version`. The registry's
+5. **Verify** with `npm view @pmdr/cli version`. The registry's
    read cache lags by a minute or two after a publish — if it still shows the
    old version, check the run's "Publish to npm" step before concluding it
    failed.
@@ -90,7 +90,7 @@ Needs `npm login` as `arielbk` and a 2FA code at publish time.
    dry-run may have already stamped it):
 
    ```sh
-   npm view @arielbk/pmdr version
+   npm view @pmdr/cli version
    ```
 
 2. **Pick the exact next version.** Feature work → minor; fixes only → patch.
@@ -147,7 +147,7 @@ Needs `npm login` as `arielbk` and a 2FA code at publish time.
 8. **Verify it landed** (npm view is cached — bust it if it lags):
 
    ```sh
-   npm view @arielbk/pmdr version --cache /tmp/npmcache-bust
+   npm view @pmdr/cli version --cache /tmp/npmcache-bust
    ```
 
 9. **Commit, tag, push** — the stamped manifests are part of the release commit:
@@ -179,5 +179,5 @@ Needs `npm login` as `arielbk` and a 2FA code at publish time.
   wrong version, don't unpublish — just continue with that number (gaps are
   harmless) and tell the user.
 - The root `package.json` is `private` with no version; the published package
-  is `apps/cli/package.json` (`@arielbk/pmdr`). The bare name `pmdr` on npm
+  is `apps/cli/package.json` (`@pmdr/cli`). The bare name `pmdr` on npm
   belongs to someone else — this package is always the scoped name.

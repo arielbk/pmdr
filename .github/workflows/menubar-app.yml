@@ -61,7 +61,7 @@ jobs:
       # Runs after the zip exists on purpose: the app-install integration test
       # skips itself unless apps/cli/bundled-app/pmdr-app.zip is there.
       - name: Test the CLI against the freshly built app
-        run: pnpm --filter @arielbk/pmdr test
+        run: pnpm --filter @pmdr/cli test
 
       - name: Lint and typecheck
         run: |

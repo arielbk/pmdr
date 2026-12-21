@@ -8,7 +8,7 @@ importers:
 
   .:
     devDependencies:
-      '@arielbk/pmdr':
+      '@pmdr/cli':
         specifier: workspace:*
         version: link:apps/cli
       '@resvg/resvg-js':

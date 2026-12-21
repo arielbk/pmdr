@@ -23,7 +23,7 @@ Terminal and menubar share one session, so you can start it in a shell, pause it
 ## Install
 
 ```sh
-npm install -g @arielbk/pmdr
+npm install -g @pmdr/cli
 pmdr setup
 ```
 
@@ -160,9 +160,15 @@ Everything is per-user, so nothing needs `sudo`. `pmdr app install` is idempoten
 ### Upgrading
 
 ```sh
-npm install -g @arielbk/pmdr@latest
+npm install -g @pmdr/cli@latest
 pmdr app install          # move the menubar app to the version the CLI ships
 npx skills update pmdr-cli
+```
+
+Coming from `@arielbk/pmdr` (0.4.0 and earlier)? The package moved. Swap it once; your state in `~/.local/state/pmdr/` stays where it is:
+
+```sh
+npm uninstall -g @arielbk/pmdr && npm install -g @pmdr/cli
 ```
 
 ## Where this is going

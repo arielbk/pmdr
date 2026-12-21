@@ -27,7 +27,7 @@ function appIn(fakeHome: string) {
 
 /**
  * Gated twice over: macOS only, and only when the app zip has been built
- * (`pnpm --filter @arielbk/pmdr build:app`) — it is a gitignored artifact.
+ * (`pnpm --filter @pmdr/cli build:app`) — it is a gitignored artifact.
  */
 describe.skipIf(!runnable)("installing the real bundled app", () => {
   it("extracts a bundle whose code signature still verifies", () => {

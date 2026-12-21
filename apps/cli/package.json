@@ -1,5 +1,5 @@
 {
-  "name": "@arielbk/pmdr",
+  "name": "@pmdr/cli",
   "version": "0.4.0",
   "type": "module",
   "license": "MIT",
