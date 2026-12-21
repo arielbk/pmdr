@@ -660,7 +660,7 @@ function Toolkit({ m }) {
 
 /* ───────────────────────── Close ───────────────────────── */
 
-const NPM = 'npm i -g @arielbk/pmdr && pmdr setup'
+const NPM = 'npm i -g @pmdr/cli && pmdr setup'
 const DOCS = 'https://github.com/arielbk/pmdr#readme'
 
 function NpmPill() {

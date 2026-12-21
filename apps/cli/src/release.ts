@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const packageName = "@arielbk/pmdr";
+const packageName = "@pmdr/cli";
 
 const sourcePath = fileURLToPath(import.meta.url);
 const appRoot = resolve(dirname(sourcePath), "..");
@@ -409,7 +409,7 @@ export function packedTarballPath(options: {
 }): string {
   return resolve(
     options.tarballDirectory,
-    `arielbk-pmdr-${options.version}.tgz`,
+    `pmdr-cli-${options.version}.tgz`,
   );
 }
 

@@ -102,7 +102,7 @@ describe("assertBundledApp", () => {
       message = (error as Error).message;
     }
 
-    expect(message).toContain("Refusing to publish @arielbk/pmdr");
+    expect(message).toContain("Refusing to publish @pmdr/cli");
     expect(message).toContain("pmdr-app.zip");
     expect(message).toContain("pnpm menubar:zip");
     expect(message).toContain("gh run download");
@@ -246,7 +246,7 @@ describe("assertVersionsAgree", () => {
       message = (error as Error).message;
     }
 
-    expect(message).toContain("Refusing to publish @arielbk/pmdr");
+    expect(message).toContain("Refusing to publish @pmdr/cli");
     expect(message).toContain("0.3.0");
     expect(message).toContain("apps/cli/bundled-app carries 0.1.2");
     expect(message).toContain("apps/menubar builds 0.1.2");
@@ -311,7 +311,7 @@ describe("assertVersionsAgree", () => {
       message = (error as Error).message;
     }
 
-    expect(message).toContain("Refusing to publish @arielbk/pmdr");
+    expect(message).toContain("Refusing to publish @pmdr/cli");
     expect(message).toContain("apps/menubar builds an unreadable version");
   });
 
@@ -367,10 +367,10 @@ describe("assertTarballCarriesApp", () => {
   it("fails when the packed tarball has no app zip in it", () => {
     expect(() =>
       assertTarballCarriesApp({
-        tarballPath: "/repo/dist/releases/arielbk-pmdr-0.3.1.tgz",
+        tarballPath: "/repo/dist/releases/pmdr-cli-0.3.1.tgz",
         entries: ["package/package.json", "package/dist/index.js"],
       }),
-    ).toThrow(/arielbk-pmdr-0\.3\.1\.tgz.*bundled-app\/pmdr-app\.zip/s);
+    ).toThrow(/pmdr-cli-0\.3\.1\.tgz.*bundled-app\/pmdr-app\.zip/s);
   });
 });
 
@@ -379,7 +379,7 @@ describe("listTarballEntries", () => {
     const root = mkdtempSync(join(tmpdir(), "pmdr-tarball-"));
     mkdirSync(join(root, "package/bundled-app"), { recursive: true });
     writeFileSync(join(root, "package/bundled-app/pmdr-app.zip"), "PK");
-    const tarballPath = join(root, "arielbk-pmdr-0.3.1.tgz");
+    const tarballPath = join(root, "pmdr-cli-0.3.1.tgz");
     execFileSync("tar", ["-czf", tarballPath, "-C", root, "package"]);
 
     const entries = listTarballEntries(tarballPath);
@@ -457,7 +457,7 @@ describe("the packed tarball gate", () => {
     const root = mkdtempSync(join(tmpdir(), "pmdr-tarball-"));
     mkdirSync(join(root, "package/dist"), { recursive: true });
     writeFileSync(join(root, "package/dist/index.js"), "#!/usr/bin/env node\n");
-    const tarballPath = join(root, "arielbk-pmdr-0.3.1.tgz");
+    const tarballPath = join(root, "pmdr-cli-0.3.1.tgz");
     execFileSync("tar", ["-czf", tarballPath, "-C", root, "package"]);
 
     expect(() =>

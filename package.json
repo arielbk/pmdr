@@ -7,7 +7,7 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "setup": "pnpm install && pnpm build && pnpm --filter @arielbk/pmdr link --global",
+    "setup": "pnpm install && pnpm build && pnpm --filter @pmdr/cli link --global",
     "release:pmdr": "node apps/cli/src/release.ts",
     "release:version": "node apps/cli/src/release.ts --stamp-only --version",
     "brand:assets": "node scripts/generate-brand-assets.mjs",
@@ -16,7 +16,7 @@
     "menubar:zip": "./scripts/build-menubar-zip.sh"
   },
   "devDependencies": {
-    "@arielbk/pmdr": "workspace:*",
+    "@pmdr/cli": "workspace:*",
     "@resvg/resvg-js": "^2.6.2",
     "ccusage": "18.0.11",
     "prettier": "^3.7.4",

@@ -30,7 +30,7 @@ export function ensureCliBuilt(): string {
   }
   if (acquireLock()) {
     try {
-      execFileSync("pnpm", ["--filter", "@arielbk/pmdr", "build"], {
+      execFileSync("pnpm", ["--filter", "@pmdr/cli", "build"], {
         cwd: REPO_ROOT,
         stdio: "pipe",
       });
