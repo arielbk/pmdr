@@ -507,16 +507,15 @@ const SKILLS = [
 ]
 
 const CALLOUTS = [
-  { label: 'When it came up', depth: 20, color: AMBER },
-  { label: 'What you were doing', depth: 44, color: '#5A5C63' },
-  { label: 'Which project', depth: 20, color: '#5A5C63' },
+  { label: 'When it came up', depth: 44, color: AMBER },
+  { label: 'What you were working on', depth: 20, color: '#5A5C63' },
 ]
 
 /** The note, with each field labelled from below. Callouts are pinned to the centre of their chip. */
 function NoteAnatomy({ m }) {
   const wrap = useRef(null)
   const chips = useRef([])
-  const [xs, setXs] = useState([51, 182, 314])
+  const [xs, setXs] = useState([51, 182])
   const ref = useRef(null)
   const on = useInView(ref, { once: true, margin: '0px 0px -25% 0px' })
   useLayoutEffect(() => {
@@ -538,7 +537,6 @@ function NoteAnatomy({ m }) {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <span ref={(el) => (chips.current[0] = el)} className="tag mono" style={{ color: AMBER, fontSize: 12 }}>10:14</span>
               <span ref={(el) => (chips.current[1] = el)} className="tag">During: Proposal</span>
-              <span ref={(el) => (chips.current[2] = el)} className="tag">Home</span>
             </div>
           </div>
         </Reveal>
