@@ -26,13 +26,13 @@ function Page() {
       <Hero m={m} />
       <Seen m={m} />
       <Step m={m} n={1} color={AMBER} fill={AMBER} title="Pick one thing."
-        body="Start a 25-minute session on one task. Just that, then a short break."
+        body="Start a 25-minute session on one task. Anything you drop knows what you were doing."
         visual={<TimerPill />} visualPad={112} glow={{ w: 150, h: 140 }} />
       <Step m={m} n={2} flip color={AMBER} fill={`linear-gradient(${AMBER}, ${SKY})`} title="Drop everything else."
         body="Something else comes up mid-session? Type one line. It’s kept, and you’re straight back to your one thing."
         visual={<CaptureField />} visualPad={119} glow={{ w: 220, h: 140, y: -60 }} />
       <Step m={m} n={3} color={SKY} fill={SKY} title="Your agent picks up the rest."
-        body="Later, your agent reads what you dropped and helps with it. You don’t keep a system."
+        body="Later, your agent reads what you dropped and helps with it. Nothing to file, tag or tidy."
         visual={<Handoff />} visualPad={128} glow={{ color: SKY, w: 160, h: 130, x: -80 }} last />
       <AgentBand m={m} />
       <Toolkit m={m} />
@@ -179,7 +179,7 @@ function Hero({ m }) {
         <motion.span style={{ display: 'block' }} className="amber" {...rise(0.17, 22)}>It’s kept.</motion.span>
       </h1>
       <motion.p {...rise(0.3, 10)} style={{ fontSize: m ? 17 : 18, lineHeight: '28px', color: 'var(--muted)', maxWidth: 400 }}>
-        A todo, an idea, a reply you owe someone. Drop it into pmdr and keep your focus. Your agent takes it from there.
+        Mid-task, a thought shows up. Hold it and it nags. Chase it and you lose the thread. Drop it in pmdr instead. Your agent takes it from there.
       </motion.p>
       <motion.div {...rise(0.38, 6)} style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <motion.a href="#get" className="cta" whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>Get pmdr</motion.a>
@@ -239,12 +239,12 @@ function ScrollCue() {
 function Seen({ m }) {
   const h2 = (
     <Reveal as="h2" className="display" style={{ fontSize: m ? 40 : 56, lineHeight: m ? '44px' : '58px', letterSpacing: '-0.035em', textAlign: m ? 'left' : 'right' }}>
-      Everything wants<br />a piece of you.
+      Your head is a bad<br />place to keep things.
     </Reveal>
   )
   const p = (
     <Reveal as="p" delay={0.1} y={8} className="body" style={{ textAlign: m ? 'left' : 'right', maxWidth: 400 }}>
-      Agents ping, ideas pop up, and your attention splits a dozen ways. None of it needs you right now.
+      A call to make, a reply you owe. Each one nags until it’s written down, and most places to write things down need a system kept up.
     </Reveal>
   )
   // The nav's "How it works" lands on this section's top edge, so the heading sits clear of
@@ -831,7 +831,7 @@ function Close({ m }) {
   const rest = (
     <>
       <Reveal as="p" delay={0.1} y={8} style={{ fontSize: m ? 17 : 18, lineHeight: '28px', color: 'var(--muted)', maxWidth: 400 }}>
-        Your mind is for having ideas, not holding them. pmdr keeps them, so you can get back to the work only you can do.
+        Drop it and get back to work. pmdr keeps the rest.
       </Reveal>
       <Reveal delay={0.18} y={6} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
         <NpmPill />
