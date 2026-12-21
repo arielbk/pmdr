@@ -1,0 +1,221 @@
+:root {
+  --ink: #101216;
+  --text: #ededea;
+  --muted: #9a9ca3;
+  --dim: #7c7e85;
+  --faint: #6e7078;
+  --amber: #f0b34a;
+  --sky: #9cc3e0;
+  --sky-soft: #b7cddf;
+  --band: #000000;
+  --band-text: #b4b6bc;
+  --card: #1a1c21;
+  --line: #2a2c32;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  background: var(--ink);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
+
+html, body { overflow-x: clip; }
+a { text-decoration: none; color: inherit; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input { font: inherit; color: inherit; background: none; border: 0; outline: none; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; }
+
+/* Display type */
+.display { font-weight: 250; color: var(--text); }
+.amber { color: var(--amber); }
+.sky { color: var(--sky); }
+
+/* Nav */
+.nav {
+  position: fixed; inset: 0 0 auto 0; z-index: 50;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 28px 48px;
+  transition: padding 0.3s var(--ease-out), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* At the top it rides along with the page (set per scroll in useNavState), so no transition. */
+.nav.top { transform: translateY(var(--top-y, 0px)); transition: padding 0.3s var(--ease-out); }
+/* Out of the way while reading down; the scrim hangs below the bar, so clear its full height.
+   Keyboard focus brings it back. */
+.nav.hidden { transform: translateY(-160px); padding-block: 20px; }
+.nav.hidden:focus-within { transform: none; }
+/* Slides in on a scroll up: a soft decelerate so the travel reads as movement. */
+.nav.pinned { transform: none; padding-block: 20px; transition: padding 0.3s var(--ease-out), transform 0.45s cubic-bezier(0.32, 0.72, 0, 1); }
+/* Scrolled nav: no hard edge. A blur and a tint that fade out downward, tinted to
+   whichever section sits underneath (ink or the black agent band). */
+.scrim {
+  position: absolute; inset: 0 0 auto 0; height: 150px; z-index: -1; pointer-events: none;
+  opacity: 0; transition: opacity 0.35s var(--ease-out);
+}
+/* Hidden keeps the pinned look, so it slides out whole instead of fading on the way. */
+.nav.pinned .scrim, .nav.hidden .scrim { opacity: 1; }
+.scrim-blur {
+  position: absolute; inset: 0;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  mask-image: linear-gradient(#000 0%, #000 40%, transparent 100%);
+  -webkit-mask-image: linear-gradient(#000 0%, #000 40%, transparent 100%);
+}
+.scrim-tint {
+  position: absolute; inset: 0; transition: opacity 0.4s var(--ease-out);
+  background: linear-gradient(rgb(var(--c) / 0.95) 0%, rgb(var(--c) / 0.8) 45%, rgb(var(--c) / 0) 100%);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 590; }
+.nav-clock { font-size: 13px; line-height: 18px; font-weight: 400; padding-left: 4px; font-variant-numeric: tabular-nums; }
+.nav-links { display: flex; align-items: center; gap: 32px; font-size: 14px; color: var(--dim); }
+.nav-links a { color: inherit; text-decoration: none; transition: color 0.15s; }
+.nav-links a:hover { color: var(--text); }
+.pill-btn { background: #22242a; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 510; color: var(--text); }
+.cta {
+  display: inline-flex; background: var(--amber); color: var(--ink);
+  border-radius: 999px; padding: 14px 22px; font-size: 15px; font-weight: 590;
+}
+
+/* Thread rows: left · spine · right */
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  padding-inline: 48px; position: relative;
+  max-width: 1440px; margin-inline: auto;
+}
+.mrow { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 20px; padding-inline: 20px; position: relative; }
+
+/* Full-bleed moments: the band's colour and the hero screen run edge to edge,
+   while the thread and the copy stay on the 1440 column. */
+.band { background: var(--band); }
+.hero {
+  position: relative;
+  display: flex; align-items: center; gap: 72px; overflow: clip;
+  padding: 136px 0 180px max(48px, calc((100vw - 1440px) / 2 + 48px));
+}
+@media (min-width: 1800px) { .hero { gap: 120px; } }
+@media (max-width: 1199px) { .hero { gap: 48px; } }
+
+.kbd {
+  font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; color: var(--text);
+  padding: 1px 6px; border-radius: 5px; background: #22242a; box-shadow: 0 0 0 1px #2e3036; margin-inline: 2px;
+}
+.menu-item:hover { background: #3a6ea5; }
+.ping { cursor: pointer; text-align: left; color: var(--text); }
+.col-l { padding-right: 56px; display: flex; justify-content: flex-end; }
+.col-r { padding-left: 56px; display: flex; }
+
+/* Spine */
+.spine { position: relative; width: 24px; }
+.spine-track, .spine-fill { position: absolute; left: 11px; width: 2px; top: 0; bottom: 0; }
+.node { position: absolute; border-radius: 999px; display: grid; place-items: center; }
+
+/* Cards */
+.card { background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 20px 40px #00000066; }
+.ping {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 12px;
+  background: var(--card); box-shadow: 0 0 0 1px #26282e;
+  font-size: 15px; line-height: 20px; white-space: nowrap;
+}
+.dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+
+.chip { border-radius: 999px; padding: 6px 12px; font-size: 13px; line-height: 16px; }
+.tag { background: #22252b; border-radius: 6px; padding: 5px 9px; font-size: 13px; line-height: 16px; color: #c9cbd0; }
+
+.body { color: var(--muted); font-size: 17px; line-height: 26px; }
+
+@media (max-width: 860px) {
+  .nav { padding: 18px 20px; }
+  .nav.pinned, .nav.hidden { padding-block: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav, .nav.top, .nav.pinned { transition: none; }
+}
+
+/* Toolkit skills: a ruled list; hovering a row shows the agent's take on the note. */
+.skill-row {
+  display: flex; align-items: baseline; gap: 16px; width: 100%; text-align: left;
+  padding: 12px 0; border-top: 1px solid #22252b;
+  transition: background-color 0.2s var(--ease-out), padding 0.25s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .skill-row:hover, .skill-row[data-on] { padding-left: 8px; }
+}
+/* Lines only between skills, none above the first or under the last. */
+.skill-row:first-child { border-top: 0; padding-top: 0; }
+.skill-row:last-child { padding-bottom: 0; }
+.skill-row:focus-visible { outline: 1px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
+
+.npm-pill {
+  display: inline-flex; align-items: center; gap: 12px;
+  padding: 13px 16px 13px 20px; border-radius: 999px;
+  background: #0b0c0e; box-shadow: 0 0 0 1px var(--line);
+  font-size: 14px; line-height: 18px; color: var(--text);
+  text-align: left;
+  transition: box-shadow 0.2s var(--ease-out);
+}
+.npm-pill > span:last-child { color: var(--faint); transition: color 0.2s; }
+@media (hover: hover) and (pointer: fine) {
+  .npm-pill:hover { box-shadow: 0 0 0 1px #3a3c42; }
+  .npm-pill:hover > span:last-child { color: var(--text); }
+}
+@media (max-width: 860px) { .npm-pill { font-size: 13px; padding: 12px 14px 12px 16px; } }
+
+/* Bezel glass (apps/menubar BezelGlassSurface): popover blur under a graphite tint, a top-lit
+   hairline and a soft double shadow. Shared by the floating timer, capture panel and popover. */
+.glass {
+  background: rgb(16 17 21 / 0.83);
+  backdrop-filter: blur(30px) saturate(1.6);
+  -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 1px 4px rgb(0 0 0 / 0.35),
+    0 5px 22px rgb(0 0 0 / 0.52);
+}
+.glass.popover { background: rgb(20 21 25 / 0.95); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 40px rgb(0 0 0 / 0.5); }
+.capture-input::placeholder { color: #a1a3ab; }
+.footer-link { transition: background-color 0.12s ease-out; }
+.footer-link:hover { background: rgb(255 255 255 / 0.08); }
+
+/* Waitlist: one pill holding the field and its button. */
+.waitlist {
+  display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 18px;
+  border-radius: 999px; background: #0b0c0e; box-shadow: 0 0 0 1px var(--line);
+  transition: box-shadow 0.2s var(--ease-out);
+}
+.waitlist:focus-within { box-shadow: 0 0 0 1px #4a4c52; }
+.waitlist input { flex: 1; min-width: 0; font-size: 15px; line-height: 22px; caret-color: var(--amber); }
+.waitlist input::placeholder { color: var(--faint); }
+.waitlist button {
+  flex-shrink: 0; padding: 9px 16px; border-radius: 999px;
+  background: var(--amber); color: var(--ink); font-size: 14px; font-weight: 590;
+}
+.waitlist button:disabled { opacity: 0.7; cursor: default; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* Hero walkthrough: the chapter bar */
+/* Hero story line: past and future beats dim, the current one in ink. */
+.story-beat { cursor: pointer; }
+.story-beat .story-label { color: #5e6067; letter-spacing: -0.01em; white-space: nowrap; transition: color 0.2s ease-out; }
+.story-beat:hover .story-label { color: #9a9ca3; }
+.story-beat.is-current .story-label { color: var(--text); }
+.story-beat:focus-visible { outline: 2px solid var(--amber); outline-offset: 6px; border-radius: 4px; }
+
+/* Scroll cue: bottom of the first screenful (or of the hero, if that's shorter), under the copy. */
+.scroll-cue {
+  position: absolute; left: max(48px, calc((100vw - 1440px) / 2 + 48px));
+  top: calc(min(100svh, 100%) - 72px);
+}
+.scroll-cue a {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 0;
+  font-size: 13px; color: var(--muted); transition: color 0.2s var(--ease-out);
+}
+.scroll-cue a:hover { color: var(--text); }
+/* On short windows it would crowd the CTA; the screen's lower edge already sits off the fold. */
+@media (max-height: 820px) { .scroll-cue { display: none; } }
