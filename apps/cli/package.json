@@ -3,6 +3,15 @@
   "version": "0.3.2",
   "type": "module",
   "license": "MIT",
+  "description": "Let it go. It's kept. A focus timer with one place for the thoughts that show up while you work, for you and your agent.",
+  "homepage": "https://pmdr.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arielbk/pmdr.git",
+    "directory": "apps/cli"
+  },
+  "bugs": "https://github.com/arielbk/pmdr/issues",
+  "keywords": ["pomodoro", "focus", "productivity", "notes", "macos", "menubar", "cli", "agents"],
   "bin": {
     "pmdr": "dist/index.js"
   },
