@@ -7,7 +7,7 @@ export const GOAL = 8
 /** Project palette, from apps/menubar ProjectColors.swift. */
 const PALETTE = ['#F0B34A', '#9BC5E3', '#BCA6E5', '#99C8AF', '#E8A3A0', '#D9CF8C', '#8FD1CF', '#B8BAC0']
 const PROJECTS = [
-  { name: 'Project proposal', color: PALETTE[0] },
+  { name: 'Proposal', color: PALETTE[0] },
   { name: 'Side project', color: PALETTE[3] },
   { name: 'Reading', color: PALETTE[4] },
 ]

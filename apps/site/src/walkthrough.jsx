@@ -24,6 +24,7 @@ const SKY = '#9CC3E0'
 const INK = '#EDEDEA'
 
 const PROJECT = 'Project proposal'
+const TIMER_PROJECT = 'Proposal' // the timer's short project name; the doc keeps its full title
 const THOUGHT = 'Call the dentist back'
 
 /** d: chapter length in ms. still: the moment drawn for it when motion is reduced. */
@@ -207,13 +208,13 @@ function Walkthrough({ page }) {
   }
 
   // The session is on the proposal.
-  useEffect(() => { t.dispatch({ type: 'add-project', name: PROJECT }) }, [])
+  useEffect(() => { t.dispatch({ type: 'add-project', name: TIMER_PROJECT }) }, [])
 
   // Keep the timer where the script says it is: idle before the click in chapter 1, running after.
   // Re-checked on every chapter, so a session you stopped mid-way comes back on the next one.
   useEffect(() => {
     if (beat.timer === 'idle') { if (!t.idle) t.dispatch({ type: 'stop' }) }
-    else if (t.idle) { t.dispatch({ type: 'project', name: PROJECT }); t.dispatch({ type: 'primary' }) }
+    else if (t.idle) { t.dispatch({ type: 'project', name: TIMER_PROJECT }); t.dispatch({ type: 'primary' }) }
   }, [beat.timer, w.chapter])
 
   useEffect(() => {

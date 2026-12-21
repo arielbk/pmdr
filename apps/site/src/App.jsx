@@ -28,10 +28,10 @@ function Page() {
       <Step m={m} n={1} color={AMBER} fill={AMBER} title="Pick one thing."
         body="Start a 25-minute session on one task. Just that, then a short break."
         visual={<TimerPill />} visualPad={112} glow={{ w: 150, h: 140 }} />
-      <Step m={m} n={2} flip color={AMBER} fill={`linear-gradient(${AMBER}, ${SKY})`} title="Get it out of your head."
-        body="Something comes up? Type one line and you’re straight back in."
+      <Step m={m} n={2} flip color={AMBER} fill={`linear-gradient(${AMBER}, ${SKY})`} title="Drop everything else."
+        body="Something else comes up mid-session? Type one line. It’s kept, and you’re straight back to your one thing."
         visual={<CaptureField />} visualPad={119} glow={{ w: 220, h: 140, y: -60 }} />
-      <Step m={m} n={3} color={SKY} fill={SKY} title="Your agent picks it up."
+      <Step m={m} n={3} color={SKY} fill={SKY} title="Your agent picks up the rest."
         body="Later, your agent reads what you dropped and helps with it. You don’t keep a system."
         visual={<Handoff />} visualPad={128} glow={{ color: SKY, w: 160, h: 130, x: -80 }} last />
       <AgentBand m={m} />
