@@ -1,0 +1,106 @@
+name: release
+
+# Publishes a release when a version tag is pushed:
+#
+#   pnpm release:version X.Y.Z
+#   git commit -am "chore: release X.Y.Z" && git tag vX.Y.Z
+#   git push origin main vX.Y.Z
+#
+# npm auth is trusted publishing (OIDC): no npm token is stored anywhere, and
+# npm attaches provenance to the package on its own. The package's trusted
+# publisher on npmjs.com must name this repository and this file, release.yml.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Cheap checks first, so a bad tag fails in seconds instead of after the
+  # macOS build.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The tag, the CLI package and the menubar sources name one version
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          cli=$(node -p "require('./apps/cli/package.json').version")
+          app=$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' apps/menubar/project.yml | head -1)
+          echo "tag $tag · apps/cli/package.json $cli · apps/menubar/project.yml $app"
+          if [ "$cli" != "$version" ] || [ "$app" != "$version" ]; then
+            echo "::error::Tag $tag does not match the stamped manifests. Run 'pnpm release:version $version', commit, and re-tag."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: The tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at a commit that is not on main."
+            exit 1
+          fi
+
+  # The same build, verification and tests every push to main runs.
+  app:
+    needs: check
+    uses: ./.github/workflows/menubar-app.yml
+
+  publish:
+    needs: [check, app]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # npm trusted publishing and provenance
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      # `node apps/cli/src/release.ts` relies on Node's built-in type stripping,
+      # and trusted publishing needs npm 11.5.1 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Use an npm that supports trusted publishing
+        run: npm install -g npm@latest && npm --version
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download the app built for this commit
+        uses: actions/download-artifact@v4
+        with:
+          name: pmdr-app
+          path: ${{ runner.temp }}/pmdr-app
+
+      - name: Publish to npm
+        run: pnpm release:pmdr -- --version "$VERSION" --app-artifact "$RUNNER_TEMP/pmdr-app"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; leaving it as is."
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag --latest
+          fi

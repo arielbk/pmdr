@@ -2,12 +2,14 @@ name: menubar-app
 
 # Builds the macOS menubar app the npm package ships, verifies the zip is
 # releasable, and uploads it as the `pmdr-app` artifact that
-# `pnpm release:pmdr -- --app-artifact <dir>` consumes.
+# `pnpm release:pmdr -- --app-artifact <dir>` consumes. release.yml calls it
+# to build the app for a tagged release.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 jobs:
   build-app:

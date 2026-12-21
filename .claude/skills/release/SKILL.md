@@ -5,8 +5,10 @@ description: Cut a new release of @arielbk/pmdr — stamp the version, publish t
 
 # Release @arielbk/pmdr
 
-Cut a new release: stamp the version, build, publish to npm, then tag and
-create the GitHub release.
+Cut a new release: stamp the version, commit, and push a `vX.Y.Z` tag.
+`.github/workflows/release.yml` does the rest — builds the app zip on macOS,
+publishes to npm via trusted publishing (with provenance), and creates the
+GitHub release. Publishing from a laptop is the fallback, not the default.
 
 ## ⚠️ The one rule: a release is one version
 
@@ -35,7 +37,54 @@ with `--bump minor` leaves `package.json` at the bumped version — and a second
 `--version X.Y.Z` is idempotent: re-running it stamps the same value no matter
 the working-tree state.
 
-## Steps
+## Steps (default: tag-triggered CI)
+
+1. **Pick the exact next version.** Check what is published
+   (`npm view @arielbk/pmdr version`) and what changed since the last tag
+   (`git log "$(git describe --tags --abbrev=0)"..HEAD --oneline`). Feature
+   work → minor; fixes only → patch. Confirm the number with the user.
+
+2. **Stamp, commit, tag, push** from an up-to-date `main`:
+
+   ```sh
+   pnpm release:version X.Y.Z
+   git add apps/cli/package.json apps/menubar/project.yml
+   git commit -m "chore: release X.Y.Z"
+   git tag vX.Y.Z
+   git push origin main && git push origin vX.Y.Z
+   ```
+
+   No local app build, no `npm login`, no 2FA code. The workflow refuses a
+   tag that doesn't match both manifests or isn't on `main`.
+
+3. **Watch the run** until it finishes:
+
+   ```sh
+   gh run watch "$(gh run list --workflow release.yml -L 1 --json databaseId -q '.[0].databaseId')"
+   ```
+
+4. **Rewrite the release notes.** The workflow creates the release with
+   GitHub's generated notes; replace them with notes grouped by theme
+   (highlights, breaking/requirements, fixes, docs), not a commit dump:
+
+   ```sh
+   gh release edit vX.Y.Z --notes-file <notes>
+   ```
+
+5. **Verify** with `npm view @arielbk/pmdr version`. The registry's
+   read cache lags by a minute or two after a publish — if it still shows the
+   old version, check the run's "Publish to npm" step before concluding it
+   failed.
+
+If a run fails after the tag is pushed, fix forward: npm versions are
+immutable, so once "Publish to npm" has succeeded never re-tag that number.
+If it failed before publishing, delete and re-push the tag
+(`git push --delete origin vX.Y.Z`, fix, re-tag, push).
+
+## Manual fallback (only if CI is unavailable)
+
+Needs `npm login` as `arielbk` and a 2FA code at publish time.
+
 
 1. **Confirm the current published version** (don't trust the working tree — a
    dry-run may have already stamped it):
