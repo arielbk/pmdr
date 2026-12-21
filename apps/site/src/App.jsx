@@ -26,13 +26,13 @@ function Page() {
       <Hero m={m} />
       <Seen m={m} />
       <Step m={m} n={1} color={AMBER} fill={AMBER} title="Pick one thing."
-        body="Choose what you’re working on. 25 quiet minutes on just that, then a short break."
+        body="Start a 25-minute session on one task. Just that, then a short break."
         visual={<TimerPill />} visualPad={112} glow={{ w: 150, h: 140 }} />
       <Step m={m} n={2} flip color={AMBER} fill={`linear-gradient(${AMBER}, ${SKY})`} title="Get it out of your head."
-        body="Something comes up? Type one line and you’re straight back in. No folders, no decisions."
+        body="Something comes up? Type one line and you’re straight back in."
         visual={<CaptureField />} visualPad={119} glow={{ w: 220, h: 140, y: -60 }} />
-      <Step m={m} n={3} color={SKY} fill={SKY} title="Hand it to your agent."
-        body="It all waits in one place for your agent. No system to keep up."
+      <Step m={m} n={3} color={SKY} fill={SKY} title="Your agent picks it up."
+        body="Later, your agent reads what you dropped and helps with it. You don’t keep a system."
         visual={<Handoff />} visualPad={128} glow={{ color: SKY, w: 160, h: 130, x: -80 }} last />
       <AgentBand m={m} />
       <Toolkit m={m} />
@@ -135,21 +135,21 @@ function Nav({ m }) {
   const ref = useRef(null)
   const { mode, onBand, active } = useNavState(ref)
   const scrolled = mode !== 'top'
-  const linkColor = (id) => (active === id ? 'var(--text)' : onBand ? '#8FA6BC' : undefined)
+  const linkColor = (id) => (active === id ? 'var(--text)' : onBand ? '#8A8C93' : undefined)
   return (
     <motion.nav ref={ref} className={`nav ${mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
       <div className="scrim" aria-hidden>
         <div className="scrim-blur" />
         <div className="scrim-tint" style={{ '--c': '16 18 22', opacity: onBand ? 0 : 1 }} />
-        <div className="scrim-tint" style={{ '--c': '20 37 58', opacity: onBand ? 1 : 0 }} />
+        <div className="scrim-tint" style={{ '--c': '0 0 0', opacity: onBand ? 1 : 0 }} />
       </div>
       <div className="brand">
         <Logo /> pmdr
       </div>
       <div className="nav-links">
-        {!m && <a href="#how" style={{ color: linkColor('how') }}>How it works</a>}
-        {!m && <a href="#agent" style={{ color: linkColor('agent') }}>With your agent</a>}
-        {!m && <a href={DOCS} style={{ color: onBand ? '#8FA6BC' : undefined }}>Docs</a>}
+        {!m && <a href="#how" style={{ color: linkColor('how') }} aria-current={active === 'how' ? 'location' : undefined}>How it works</a>}
+        {!m && <a href="#agent" style={{ color: linkColor('agent') }} aria-current={active === 'agent' ? 'location' : undefined}>Your agent</a>}
+        {!m && <a href={DOCS} style={{ color: onBand ? '#8A8C93' : undefined }}>Docs</a>}
         <motion.a href="#get" className="pill-btn" whileTap={{ scale: 0.97 }}
           animate={{ backgroundColor: scrolled ? '#F0B34A' : '#22242a', color: scrolled ? '#101216' : '#ededea' }}
           transition={{ duration: 0.3, ease: EASE_OUT }}
@@ -218,20 +218,23 @@ function Seen({ m }) {
   )
   const p = (
     <Reveal as="p" delay={0.1} y={8} className="body" style={{ textAlign: m ? 'left' : 'right', maxWidth: 400 }}>
-      Agents ping, ideas pop up, and your attention splits a dozen ways. pmdr gives it all one place to land.
+      Agents ping, ideas pop up, and your attention splits a dozen ways. None of it needs you right now.
     </Reveal>
   )
+  // The nav's "How it works" lands on this section's top edge, so the heading sits clear of
+  // the nav (and its scrim) with the section's own breathing room above it.
   if (m) {
     return (
-      <MRow pt={96} pb={96} spine={<Spine fadeTop={80} fill={AMBER} nodes={[{ kind: 'ring', top: 111, size: 14, color: AMBER }]} />}>
-        <div id="how" />{h2}{p}<div style={{ height: 16 }} /><PingStream />
+      <MRow id="how" pt={96} pb={96} spine={<Spine fadeTop={80} fill={AMBER} nodes={[{ kind: 'ring', top: 111, size: 14, color: AMBER }]} />}>
+        {h2}{p}<div style={{ height: 16 }} /><PingStream />
       </MRow>
     )
   }
   return (
     <DRow
+      id="how"
       lStyle={{ flexDirection: 'column', alignItems: 'flex-end', gap: 24, padding: '160px 56px 160px 0' }}
-      left={<><div id="how" />{h2}{p}</>}
+      left={<>{h2}{p}</>}
       spine={<Spine fadeTop={120} fill={AMBER} nodes={[{ kind: 'ring', top: 182, size: 14, color: AMBER }]} />}
       rStyle={{ padding: '150px 0 160px 56px' }}
       right={<PingStream />}
@@ -300,20 +303,21 @@ function Step({ m, n, flip, color, fill, title, body, visual, visualPad, glow, l
 
 function AgentBand({ m }) {
   const forks = [
-    { title: 'Your agent drafts it.', body: '“Email Sam the staging creds” became a reply, ready to send.', extra: <SendActions /> },
-    { title: 'Files it.', body: '“Let teammates see when I’m in focus” went to your ideas list.', extra: <FiledChip /> },
-    { title: 'Gets it done.', body: '“Book the car service for Friday” is booked for 9:00 and on your calendar.', extra: <DoneChip /> },
-    { title: 'Notices your patterns.', titleColor: AMBER, width: 460, body: 'Mornings hold. Afternoons get split by whatever came up. Over a few weeks your agent sees where your days actually go.', extra: <Week /> },
+    { title: 'Drafts a reply.', body: '“Email Sam the staging creds” became a reply, ready to send.', extra: <SendActions /> },
+    { title: 'Files an idea.', body: '“Let teammates see when I’m in focus” went to your ideas list.', extra: <FiledChip /> },
+    { title: 'Gets it done.', body: '“Call the dentist back” became a check-up on Friday at 9:00, already on your calendar.', extra: <DoneChip /> },
+    { title: 'Notices your patterns.', titleColor: AMBER, width: 460, body: 'Every note carries the time and what you were working on. Over a few weeks your agent sees where your days actually go.', extra: <Week /> },
   ]
-  const bandSpine = (nodes) => <Spine bg="var(--band)" track="#1f3550" fill={SKY} nodes={nodes} />
+  const bandSpine = (nodes) => <Spine bg="var(--band)" track="#1d1f23" fill={SKY} nodes={nodes} />
   const h2 = (
-    <Reveal as="h2" className="display" style={{ fontSize: m ? 48 : 72, lineHeight: m ? '50px' : '72px', letterSpacing: '-0.04em', textAlign: m ? 'left' : 'right' }}>
-      Come up for air.<br /><span className="amber">It’s handled.</span>
+    <Reveal as="h2" className="display" style={{ fontSize: m ? 44 : 72, lineHeight: m ? '48px' : '72px', letterSpacing: '-0.04em', textAlign: m ? 'left' : 'right' }}>
+      One place for<br />your agent to look.<br /><span className="amber">Context included.</span>
     </Reveal>
   )
   const p = (
-    <Reveal as="p" delay={0.12} y={8} style={{ color: 'var(--sky-soft)', fontSize: m ? 17 : 18, lineHeight: '28px', maxWidth: 380 }}>
-      Everything you drop is something your agent can pick up. Here are a few ways to put it to work.
+    <Reveal as="p" delay={0.12} y={8} style={{ color: 'var(--band-text)', fontSize: m ? 17 : 18, lineHeight: '28px', maxWidth: 380 }}>
+      pmdr doesn’t send your emails or book anything. It keeps what you drop, with what you were working on and when.
+      Your agent reads it and helps however you like. A few ways people use it:
     </Reveal>
   )
   return (
@@ -418,7 +422,7 @@ function SendActions({ align = 'flex-end' }) {
               spellCheck={false}
               onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false) }}
               aria-label="Draft reply to Sam"
-              style={{ margin: 1, padding: '10px 12px', borderRadius: 10, background: '#13243A', boxShadow: '0 0 0 1px #2f4a63', fontSize: 14, lineHeight: '21px', color: 'var(--text)', textAlign: 'left', outline: 'none', caretColor: AMBER }}
+              style={{ margin: 1, padding: '10px 12px', borderRadius: 10, background: '#16171B', boxShadow: '0 0 0 1px #2f4a63', fontSize: 14, lineHeight: '21px', color: 'var(--text)', textAlign: 'left', outline: 'none', caretColor: AMBER }}
             >
               {DRAFT}
             </div>
@@ -428,10 +432,10 @@ function SendActions({ align = 'flex-end' }) {
       <motion.div layout style={{ position: 'relative', display: 'flex', gap: 8, justifyContent: align }}>
         <AnimatePresence mode="popLayout" initial={false}>
           {!sent && (
-            <motion.button key="edit" className="chip" style={{ boxShadow: '0 0 0 1px #2f4a63', background: editing ? '#1b3047' : undefined }}
+            <motion.button key="edit" className="chip" style={{ boxShadow: '0 0 0 1px #2f4a63', background: editing ? '#1A1C21' : undefined }}
               onClick={() => setEditing((v) => !v)}
               aria-expanded={editing}
-              whileHover={{ backgroundColor: '#1b3047' }} whileTap={{ scale: 0.96 }}
+              whileHover={{ backgroundColor: '#1A1C21' }} whileTap={{ scale: 0.96 }}
               exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}>
               {editing ? 'Done' : 'Edit'}
             </motion.button>
@@ -447,7 +451,7 @@ function SendActions({ align = 'flex-end' }) {
             exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.12 } }}
             transition={{ type: 'spring', duration: 0.4, bounce: 0.25 }}
             style={sent
-              ? { background: '#1b3047', color: 'var(--sky-soft)', display: 'flex', alignItems: 'center', gap: 6 }
+              ? { background: '#1A1C21', color: 'var(--band-text)', display: 'flex', alignItems: 'center', gap: 6 }
               : { background: AMBER, color: '#101216', fontWeight: 590 }}
           >
             {sent ? <><Check color={SKY} draw /> Sent to Sam</> : 'Send'}
@@ -464,7 +468,7 @@ function FiledChip({ on }) {
       initial={{ opacity: 0, y: -10 }}
       animate={on ? { opacity: 1, y: 0 } : {}}
       transition={{ type: 'spring', duration: 0.5, bounce: 0.3, delay: 0.55 }}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 6, background: '#1b3047', fontSize: 13, color: 'var(--sky-soft)' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 6, background: '#1A1C21', fontSize: 13, color: 'var(--band-text)' }}
     >
       <svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 3.5 a1 1 0 0 1 1-1 h2.5 l1 1 H10 a1 1 0 0 1 1 1 V9 a1 1 0 0 1-1 1 H2 a1 1 0 0 1-1-1z" fill="none" stroke={SKY} strokeWidth="1.2" /></svg>
       Ideas · for Friday’s planning
@@ -474,8 +478,8 @@ function FiledChip({ on }) {
 
 function DoneChip({ on }) {
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: '#1b3047', fontSize: 13, color: 'var(--sky-soft)' }}>
-      {on ? <Check color={SKY} draw delay={0.6} /> : <span style={{ width: 12 }} />} Fri 9:00 · Car service
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: '#1A1C21', fontSize: 13, color: 'var(--band-text)' }}>
+      {on ? <Check color={SKY} draw delay={0.6} /> : <span style={{ width: 12 }} />} Fri 9:00 · Dentist
     </div>
   )
 }
@@ -488,7 +492,7 @@ function Week({ on, m }) {
   const [hover, setHover] = useState(null)
   const bar = (frac, d, row) => (
     <div key={d} onMouseEnter={() => setHover(d)}
-      style={{ flex: 1, height: 22, borderRadius: 6, background: '#22395A', overflow: 'hidden', opacity: hover !== null && hover !== d ? 0.4 : 1, transition: 'opacity .2s' }}>
+      style={{ flex: 1, height: 22, borderRadius: 6, background: '#24262C', overflow: 'hidden', opacity: hover !== null && hover !== d ? 0.4 : 1, transition: 'opacity .2s' }}>
       <motion.div
         style={{ height: '100%', width: `${frac * 100}%`, background: SKY, borderRadius: frac < 1 ? '6px 0 0 6px' : 6, originX: 0 }}
         initial={{ scaleX: 0 }}
@@ -498,11 +502,11 @@ function Week({ on, m }) {
     </div>
   )
   const gap = m ? 6 : 10
-  const label = { width: m ? 76 : 84, flexShrink: 0, fontSize: 13, lineHeight: '16px', color: 'var(--sky-soft)' }
+  const label = { width: m ? 76 : 84, flexShrink: 0, fontSize: 13, lineHeight: '16px', color: 'var(--band-text)' }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 12, width: '100%' }}>
       <div onMouseLeave={() => setHover(null)}
-        style={{ background: '#13243A', borderRadius: 16, boxShadow: '0 0 0 1px #22395A', padding: m ? '16px' : '20px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        style={{ background: '#0F1013', borderRadius: 16, boxShadow: '0 0 0 1px #22395A', padding: m ? '16px' : '20px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap }}>
           <span style={label}>Mornings</span>{DAYS.map((_, d) => bar(1, d, 0))}
         </div>
@@ -511,7 +515,7 @@ function Week({ on, m }) {
         </div>
         <div style={{ display: 'flex', gap, paddingLeft: (m ? 76 : 84) + gap }}>
           {DAYS.map((d, i) => (
-            <span key={d} className="mono" style={{ flex: 1, fontSize: 11, lineHeight: '14px', color: hover === i ? 'var(--text)' : '#7F98AE', transition: 'color .2s' }}>{d}</span>
+            <span key={d} className="mono" style={{ flex: 1, fontSize: 11, lineHeight: '14px', color: hover === i ? 'var(--text)' : 'var(--dim)', transition: 'color .2s' }}>{d}</span>
           ))}
         </div>
       </div>
@@ -519,7 +523,7 @@ function Week({ on, m }) {
         initial={{ opacity: 0, y: 10 }}
         animate={on ? { opacity: 1, y: 0 } : {}}
         transition={{ duration: 0.6, ease: EASE_OUT, delay: 1.3 }}
-        style={{ background: '#1A2F48', borderRadius: 16, padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'flex-start' }}
+        style={{ background: '#16171B', borderRadius: 16, padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'flex-start' }}
       >
         <motion.svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0, marginTop: 2 }}
           animate={on ? { rotate: 360 } : {}} transition={{ duration: 1.2, ease: EASE_OUT, delay: 1.3 }}>
@@ -527,7 +531,7 @@ function Week({ on, m }) {
           <circle cx="9" cy="9" r="7" transform="rotate(-90 9 9)" fill="none" stroke={SKY} strokeWidth="2" strokeLinecap="round" strokeDasharray="44" strokeDashoffset="14" />
         </motion.svg>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 13, lineHeight: '18px', color: '#8FA6BC' }}>Your agent, Thursday evening</span>
+          <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--dim)' }}>Your agent, Thursday evening</span>
           <span style={{ fontSize: 16, lineHeight: '24px' }}>
             Afternoons keep getting pulled apart. I’ve put tomorrow’s deep work at 9:00 and kept the afternoon for calls.
           </span>
@@ -541,9 +545,9 @@ function Week({ on, m }) {
 
 // Placeholder skills. Hovering one shows what the agent would make of the note.
 const SKILLS = [
-  { name: 'Plan my day', does: 'Turns yesterday’s notes into this morning.', reply: 'Car service at 9:00, so your first focus block starts at 9:30.' },
-  { name: 'Review my notes', does: 'Sorts what came up into done, drafted, kept.', reply: 'Booked for Friday 9:00 and added to your calendar. Marked done.' },
-  { name: 'Spot my patterns', does: 'Reads the weeks, not just the day.', reply: 'Third errand that came up during writing this week. Batch them on Friday?' },
+  { name: 'Plan my day', does: 'Turns yesterday’s notes into this morning.', reply: 'Call the dentist when they open at 9:00, then the proposal from 9:30.' },
+  { name: 'Review my notes', does: 'Sorts what came up into done, drafted, kept.', reply: 'Booked a check-up for Friday 9:00 and added it to your calendar. Marked done.' },
+  { name: 'Spot my patterns', does: 'Reads the weeks, not just the day.', reply: 'Third errand that came up during the proposal this week. Batch them on Friday?' },
   { name: 'Yours', does: 'Ask your agent to write one.', reply: 'Tell me how you want notes like this handled and I’ll write the skill.', own: true },
 ]
 
@@ -579,10 +583,10 @@ function NoteAnatomy({ m, skill }) {
       <div ref={wrap}>
         <Reveal y={16}>
           <div style={{ background: '#17191d', boxShadow: '0 0 0 1px #26282e', borderRadius: 16, padding: m ? 18 : '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p style={{ fontSize: m ? 20 : 22, lineHeight: '28px', fontWeight: 300, letterSpacing: '-0.01em' }}>Book the car service for Friday</p>
+            <p style={{ fontSize: m ? 20 : 22, lineHeight: '28px', fontWeight: 300, letterSpacing: '-0.01em' }}>Call the dentist back</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <span ref={(el) => (chips.current[0] = el)} className="tag mono" style={{ color: AMBER, fontSize: 12 }}>10:14</span>
-              <span ref={(el) => (chips.current[1] = el)} className="tag">During: Lease letter</span>
+              <span ref={(el) => (chips.current[1] = el)} className="tag">During: Project proposal</span>
               <span ref={(el) => (chips.current[2] = el)} className="tag">Home</span>
             </div>
             {/* The reply row opens and closes in place; switching skills crossfades inside it.

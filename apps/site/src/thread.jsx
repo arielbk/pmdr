@@ -111,7 +111,7 @@ function Node({ kind, top, size, color, label, bg, lit }) {
       className="node"
       style={{ top, left, width: size, height: size }}
       initial={false}
-      animate={{ backgroundColor: lit ? color : '#2b4058', ...pop }}
+      animate={{ backgroundColor: lit ? color : '#2e3036', ...pop }}
       transition={t}
     />
   )

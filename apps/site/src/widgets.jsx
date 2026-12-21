@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
 import { EASE_OUT, useMobile } from './thread'
-import { useTimer } from './store'
-import { CapturePanel, FloatingTimer, MenuBarItem, Popover } from './bezel'
+import { NotesWindow, useTimer } from './store'
+import { CapturePanel, FloatingTimer } from './bezel'
 
 const AMBER = '#F0B34A'
 const SKY = '#9CC3E0'
@@ -25,178 +25,8 @@ export function Ring({ size, r, stroke, frac, track = '#2a2c32', color = 'var(--
   )
 }
 
-function useClock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 5000)
-    return () => clearInterval(id)
-  }, [])
-  const day = now.toLocaleDateString('en-US', { weekday: 'short' })
-  return `${day} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`
-}
-
-/* ───────────────────────── Hero screen ───────────────────────── */
-
-const PHRASES = ['Book the car service for Friday', 'Reply to Sam with the staging creds', 'What if the invoices sent themselves?']
-
-/** The demo capture: panel opens, a thought gets typed, Enter, and the panel is gone, like the app. */
-function useCaptureLoop(active, reduce, dispatch) {
-  const [st, setSt] = useState({ open: false, text: '' })
-  useEffect(() => {
-    if (!active) { setSt((s) => ({ ...s, open: false })); return }
-    if (reduce) { setSt({ open: true, text: PHRASES[0] }); return }
-    let dead = false
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-    ;(async () => {
-      let i = 0
-      await sleep(1300)
-      while (!dead) {
-        const p = PHRASES[i % PHRASES.length]
-        setSt({ open: true, text: '' })
-        await sleep(520)
-        for (let c = 1; c <= p.length && !dead; c++) {
-          setSt((s) => ({ ...s, text: p.slice(0, c) }))
-          await sleep(34 + Math.random() * 46 + (p[c - 1] === ' ' ? 40 : 0))
-        }
-        await sleep(650)
-        if (dead) break
-        setSt((s) => ({ ...s, open: false }))
-        dispatch({ type: 'note', text: p })
-        await sleep(4200)
-        i++
-      }
-    })()
-    return () => { dead = true }
-  }, [active, reduce, dispatch])
-  return st
-}
-
-/**
- * The faux desktop. On mobile it's cropped to the interesting middle and scaled to fit,
- * and everything inside keeps working.
- */
-export function HeroScreen() {
-  const m = useMobile()
-  const outer = useRef(null)
-  const [scale, setScale] = useState(1)
-  useLayoutEffect(() => {
-    if (!m) { setScale(1); return }
-    const el = outer.current
-    const ro = new ResizeObserver(() => setScale(el.offsetWidth / 760))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [m])
-
-  const screen = <Screen m={m} />
-  if (!m) return screen
-  return (
-    <div ref={outer} style={{ width: '100%', height: 640 * scale, overflow: 'hidden', borderRadius: 16, boxShadow: '0 0 0 1px #23252b', position: 'relative' }}>
-      <div style={{ position: 'absolute', left: -20 * scale, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{screen}</div>
-    </div>
-  )
-}
-
-function Screen({ m }) {
-  const ref = useRef(null)
-  const inView = useInView(ref, { amount: 0.3 })
-  const reduce = useReducedMotion()
-  const t = useTimer()
-  const [menu, setMenu] = useState(false)
-  const cap = useCaptureLoop(inView && !menu && !t.overlay, reduce, t.dispatch)
-  const clock = useClock()
-  const [nudge, setNudge] = useState(0) // bumps the menubar item when a thought lands
-
-  useEffect(() => { setNudge((n) => n + 1) }, [t.count])
-
-  return (
-    <motion.div
-      ref={ref}
-      initial={m ? { opacity: 0 } : { opacity: 0, x: 48 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 1, ease: EASE_OUT, delay: 0.15 }}
-      style={{
-        position: 'relative', width: m ? 800 : undefined, flex: m ? undefined : '1 0 980px', height: m ? 640 : 700, overflow: 'clip',
-        borderRadius: m ? 0 : '20px 0 0 20px', boxShadow: m ? 'none' : '0 0 0 1px #23252b',
-        backgroundImage: 'radial-gradient(ellipse 120% 90% at 70% 0%, #1e2128 0%, #121418 55%, #0e0f12 100%)',
-      }}
-    >
-      {/* Menu bar */}
-      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 30, zIndex: 5, background: '#0b0c0fcc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `0 ${m ? 40 : 140}px 0 ${m ? 38 : 18}px`, fontSize: 13 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          <Bar w={12} h={12} /> <b style={{ fontWeight: 590 }}>Writer</b> <Bar w={28} /> <Bar w={28} /> <Bar w={34} />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          <div style={{ position: 'relative' }}>
-            <motion.button
-              key={nudge}
-              onClick={() => setMenu((v) => !v)}
-              initial={nudge > 1 ? { scale: 1.14 } : false}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', duration: 0.45, bounce: 0.45 }}
-              style={{ display: 'flex', alignItems: 'center', height: 22, padding: '0 7px', margin: '0 -7px', borderRadius: 5, background: menu ? '#ffffff1f' : 'transparent' }}
-              aria-label="pmdr"
-              aria-expanded={menu}
-              data-popover-toggle
-            >
-              <MenuBarItem />
-            </motion.button>
-            <AnimatePresence>{menu && <Popover close={() => setMenu(false)} />}</AnimatePresence>
-          </div>
-          <Bar w={16} h={8} /> <Bar w={16} h={8} /> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{clock}</span>
-        </div>
-      </div>
-
-      {/* Work window */}
-      <div style={{ position: 'absolute', left: 40, top: 72, width: 680, height: 660, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
-        <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderBottom: '1px solid #222429' }}>
-          <Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} />
-          <span style={{ flex: 1, textAlign: 'center', color: '#8a8c93', fontSize: 13, fontFamily: 'Inter, system-ui' }}>Lease letter</span>
-        </div>
-        <div style={{ padding: '56px 120px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <p style={{ fontSize: 20, lineHeight: '24px', fontFamily: 'Inter, system-ui', marginBottom: 8 }}>Dear Ms. Okafor,</p>
-          {['100%', '94%', '98%', '60%'].map((w, i) => <Line key={i} w={w} />)}
-          <div style={{ height: 14 }} />
-          {['97%', '91%', '99%', '42%'].map((w, i) => <Line key={i} w={w} />)}
-        </div>
-      </div>
-
-      {/* Demo capture panel: centred, a third of the way up, gone the moment Enter lands */}
-      <AnimatePresence>
-        {cap.open && (
-          <motion.div
-            key="capture"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.15 } }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            style={{ position: 'absolute', left: '50%', marginLeft: -240, top: m ? 190 : 200, width: 480, zIndex: 2 }}
-          >
-            <CapturePanel demo value={cap.text} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Floating timer: hover it, drag it, right-click it */}
-      <AnimatePresence>
-        {t.floating && (
-          <FloatingTimer key="floating" dragRef={ref} onHide={() => t.dispatch({ type: 'floating', value: false })}
-            style={{ left: m ? 470 : 560, top: m ? 460 : 480 }} />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {!t.floating && (
-          <motion.button key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.4 } }} exit={{ opacity: 0 }}
-            onClick={() => t.dispatch({ type: 'floating', value: true })}
-            style={{ position: 'absolute', right: m ? 60 : 160, bottom: 28, fontSize: 12, color: '#6e7078' }}>
-            <kbd className="kbd">⌃⌥⌘P</kbd> brings the timer back
-          </motion.button>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  )
-}
-
-const Bar = ({ w, h = 6, r = 3 }) => <div style={{ width: w, height: h, borderRadius: r, background: '#3a3c42', flexShrink: 0 }} />
-const Line = ({ w }) => <div style={{ width: w, height: 9, borderRadius: 5, background: '#2a2c32' }} />
+/* The hero's faux desktop and its walkthrough live in walkthrough.jsx. */
+export { HeroScreen } from './walkthrough'
 
 /* ───────────────────────── Global capture: ⌃⌥⌘N (or /) anywhere ───────────────────────── */
 
@@ -267,57 +97,52 @@ export function Ticker({ value }) {
 
 /* ───────────────────────── Seen: the ping stream ───────────────────────── */
 
+// Four plain pings, half from your agent, half from your own head. Kept short on purpose:
+// it should read as a nudge, not a wall of data.
 const PINGS = [
-  { c: SKY, t: 'Agent · PR is ready for your review' },
-  { c: AMBER, t: 'Idea · what if the invoices sent themselves?' },
-  { c: SKY, t: 'Agent · I need your input to continue' },
-  { c: AMBER, t: 'Remember · book the car service' },
-  { c: SKY, t: 'Agent · tests are failing on main' },
-  { c: AMBER, t: 'Reply · Sam asked for the staging creds' },
-  { c: SKY, t: 'Agent · deploy finished, 2 warnings' },
-  { c: AMBER, t: 'Idea · let teammates see when I’m in focus' },
-  { c: SKY, t: 'Agent · 3 files changed, want a look?' },
-  { c: AMBER, t: 'Remember · water the plants' },
+  { c: SKY, who: 'Your agent', t: 'Done. Can you take a look?' },
+  { c: AMBER, who: 'You', t: 'Wait, did I call the dentist?' },
+  { c: SKY, who: 'Your agent', t: 'Need your OK to keep going' },
+  { c: AMBER, who: 'You', t: 'Ooh, idea for the weekend' },
 ]
-const OFFSETS = [0, 64, 24, 96, 40]
-const FADES = [1, 1, 0.8, 0.6, 0.4]
+const OFFSETS = [0, 64, 24, 96]
+const FADES = [1, 1, 0.8, 0.6]
 
-/** Pings keep arriving. Click one to let it go. */
+/** The pings arrive once. Click one to let it go; a little later it's back, because they always are. */
 export function PingStream() {
   const m = useMobile()
   const ref = useRef(null)
   const inView = useInView(ref, { amount: 0.4 })
   const reduce = useReducedMotion()
   const [ids, setIds] = useState([])
-  const nextId = useRef(5)
   const [first, setFirst] = useState(true)
   const [let_, setLet] = useState(0)
 
-  useEffect(() => { if (inView && !ids.length && first) setIds([0, 1, 2, 3, 4]) }, [inView])
+  useEffect(() => { if (inView && !ids.length && first) setIds([0, 1, 2, 3]) }, [inView])
   useEffect(() => {
     if (!ids.length) return
     const id = setTimeout(() => setFirst(false), 1200)
     return () => clearTimeout(id)
   }, [ids.length > 0])
 
+  // Something you let go comes back on top after a beat.
+  const missing = !first && ids.length < PINGS.length
   useEffect(() => {
-    if (!inView || reduce || !ids.length) return
-    const id = setInterval(() => {
+    if (!inView || !missing) return
+    const id = setTimeout(() => {
       setIds((cur) => {
-        let n = nextId.current
-        while (cur.includes(n % PINGS.length)) n++
-        nextId.current = n + 1
-        return [n % PINGS.length, ...cur].slice(0, 5)
+        const back = PINGS.findIndex((_, i) => !cur.includes(i))
+        return back < 0 ? cur : [back, ...cur]
       })
     }, 2600)
-    return () => clearInterval(id)
-  }, [inView, reduce, ids.length > 0])
+    return () => clearTimeout(id)
+  }, [inView, missing, ids.length])
 
   const dismiss = (id) => { setIds((cur) => cur.filter((x) => x !== id)); setLet((n) => n + 1) }
-  const firstDelays = [0, 0.14, 0.25, 0.34, 0.41]
+  const firstDelays = [0, 0.14, 0.25, 0.34]
 
   return (
-    <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: m ? 10 : 14, minHeight: m ? 260 : 300, width: '100%' }}>
+    <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: m ? 10 : 14, minHeight: m ? 190 : 202, width: '100%' }}>
       <AnimatePresence mode="popLayout" initial={false}>
         {ids.map((id, i) => {
           const p = PINGS[id]
@@ -336,7 +161,9 @@ export function PingStream() {
               transition={{ duration: 0.6, ease: EASE_OUT, delay: first && !reduce ? firstDelays[i] ?? 0 : 0, layout: { duration: 0.55, ease: EASE_OUT } }}
             >
               <span className="dot" style={{ background: p.c }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.t}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ color: 'var(--muted)' }}>{p.who}</span>{'\u2002'}{p.t}
+              </span>
             </motion.button>
           )
         })}
@@ -361,12 +188,12 @@ export function TimerPill() {
 
 /* ───────────────────────── Step 2: get it out of your head ───────────────────────── */
 
-const DEMO = 'Book the car service for Friday'
+const DEMO = 'Call the dentist back'
 
 /**
  * The capture panel. In the app Enter saves and the panel goes away; here it stays put (a
  * panel blinking out mid-page reads as broken) and the line lifts out of the field instead.
- * The demo then opens today's notes (⌘/) so you can see where the thought went.
+ * The demo then opens today's notes (⌘/), the newest few only, so you can see where the thought went.
  */
 export function CaptureField() {
   const ref = useRef(null)
@@ -417,7 +244,9 @@ export function CaptureField() {
   }
 
   return (
-    <div ref={ref} onPointerDown={takeOver} style={{ position: 'relative', width: 480, maxWidth: '100%', minHeight: 200 }}>
+    <div ref={ref} onPointerDown={takeOver} style={{ position: 'relative', width: 480, maxWidth: '100%', minHeight: 156 }}>
+      {/* Only the newest few notes: the point is where the line went, not a log to read. */}
+      <NotesWindow limit={3}>
       {demo ? (
         <CapturePanel demo value={value} expanded={expanded} onToggle={() => setExpanded((x) => !x)} />
       ) : (
@@ -431,6 +260,7 @@ export function CaptureField() {
           onInputFocus={takeOver}
         />
       )}
+      </NotesWindow>
       {/* The saved line, lifting out of the field: 16 padding + 14 ring + 12 gap. */}
       <AnimatePresence>
         {saved && (
@@ -491,7 +321,7 @@ export function Handoff() {
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', borderRadius: 999, background: '#17191d', boxShadow: '0 0 0 1px #2a2c32, 0 16px 32px #00000066', fontSize: 14, color: 'var(--muted)' }}
       >
         <span className="dot" style={{ width: 6, height: 6, background: 'var(--amber)' }} />
-        Book the car service for Friday
+        Call the dentist back
       </motion.button>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ position: 'relative', width: 40, height: 36 }}>

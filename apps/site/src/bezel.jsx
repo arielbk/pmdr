@@ -543,9 +543,9 @@ export function Caret() {
 /**
  * Quick capture: phase ring, one plain field, and a disclosure for today's notes (⌘/).
  * Enter saves and the panel goes away; Escape dismisses. Pass `demo` to type into it
- * without a real input.
+ * without a real input; `large` is the hero's bigger box.
  */
-export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expanded, onToggle, inputRef, onInputFocus, style }) {
+export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expanded, onToggle, inputRef, onInputFocus, style, large }) {
   const t = useTimer()
   const reduce = useReducedMotion()
   const [hovering, setHovering] = useState(false)
@@ -555,11 +555,11 @@ export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expand
   const color = hovering || expanded ? '#C4C6CD' : count === 0 ? '#91939D' : '#A1A3AB'
 
   return (
-    <div className="glass" style={{ width: 480, maxWidth: '100%', borderRadius: 14, overflow: 'hidden', ...style }}>
-      <div style={{ height: 48, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div className="glass" style={{ width: large ? 580 : 480, maxWidth: '100%', borderRadius: 14, overflow: 'hidden', ...style }}>
+      <div style={{ height: large ? 64 : 48, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
         <CaptureRing />
         {demo ? (
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', fontSize: 15, whiteSpace: 'pre', overflow: 'hidden', color: value ? INK : '#A1A3AB' }}>
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', fontSize: large ? 17 : 15, whiteSpace: 'pre', overflow: 'hidden', color: value ? INK : '#A1A3AB' }}>
             {value || 'Anything on your mind…'}
             <Caret />
           </div>

@@ -7,9 +7,9 @@ export const GOAL = 8
 /** Project palette, from apps/menubar ProjectColors.swift. */
 const PALETTE = ['#F0B34A', '#9BC5E3', '#BCA6E5', '#99C8AF', '#E8A3A0', '#D9CF8C', '#8FD1CF', '#B8BAC0']
 const PROJECTS = [
-  { name: 'Atlas', color: PALETTE[0] },
-  { name: 'Croatian', color: PALETTE[3] },
-  { name: 'pmdr', color: PALETTE[4] },
+  { name: 'Project proposal', color: PALETTE[0] },
+  { name: 'Side project', color: PALETTE[3] },
+  { name: 'Reading', color: PALETTE[4] },
 ]
 
 const at = (minsAgo) => Date.now() - minsAgo * 60_000
@@ -31,7 +31,7 @@ const init = {
   project: PROJECTS[0].name,
   projects: PROJECTS,
   notes: [
-    { id: 1, at: at(94), text: 'Ask Dana about the March invoice' },
+    { id: 1, at: at(94), text: 'Send the invoice for March' },
     { id: 2, at: at(51), text: 'Renew the parking permit' },
     { id: 3, at: at(12), text: 'What if the weekly review wrote itself?' },
   ],
@@ -96,6 +96,16 @@ export function TimerProvider({ children }) {
     return () => clearInterval(id)
   }, [])
   return <Ctx.Provider value={[state, dispatch]}>{children}</Ctx.Provider>
+}
+
+/**
+ * Shows the components inside only the newest `limit` notes. Same timer, same dispatch;
+ * it just keeps a demo's notes list to a handful however long the page has been open.
+ */
+export function NotesWindow({ limit, children }) {
+  const [state, dispatch] = useContext(Ctx)
+  const notes = [...state.notes].sort((a, b) => a.at - b.at).slice(-limit)
+  return <Ctx.Provider value={[{ ...state, notes }, dispatch]}>{children}</Ctx.Provider>
 }
 
 /** The app's BezelPhase: what the dial and accents draw. */
