@@ -1,6 +1,6 @@
 /**
- * The hero's faux desktop: a doc on the left, an agent's terminal on the right, and a story
- * line under the screen that tells the whole loop in three beats.
+ * The hero's faux desktop: one doc you're writing, the capture box over it, and a story line
+ * under the screen that tells the whole loop in three beats.
  *
  *   ⌥ Space, drop it.  →  It's kept.  →  Your agent picks it up.
  *
@@ -8,10 +8,11 @@
  * says what the scene looks like at that moment, and a rAF loop advances it. Pausing, jumping
  * to a beat and the reduced-motion still frame are all the same thing: pick a time, draw it.
  * Smooth bits (lines being written, the story-line tracks) read the clock as motion values, so
- * only discrete changes (a typed character, a window coming forward) re-render.
+ * only discrete changes (a typed character, the box opening) re-render.
  *
- * The capture box is live: click it (or press ⌥ Space) and type, and your thought is the one
- * the agent picks up. Notes dropped with "/" anywhere on the page land here the same way.
+ * The agent never takes the stage: it shows up as a result, one sky line under your note in
+ * pmdr's own list, the next time you look. The capture box is live: click it (or press
+ * ⌥ Space) and type, and your thought is the one the agent picks up. Notes dropped with "/" anywhere on the page land here the same way.
  *
  * The scene runs on its own timer store, so the demo's note coming and going each loop never
  * touches the notes the rest of the page shares.
@@ -25,17 +26,15 @@ import { CapturePanel, MenuBarItem, Popover } from './bezel'
 const AMBER = '#F0B34A'
 const SKY = '#9CC3E0'
 const INK = '#EDEDEA'
-const DIM = '#5E6067'
 
 const PROJECT = 'Proposal'
 const THOUGHT = 'Call the dentist back'
-const ASK = 'anything I should deal with?'
 
 /** The story line. Amber is you, sky is the agent. d: beat length in ms. */
 const BEATS = [
   { d: 3400, accent: AMBER, text: '⌥ Space, drop it.', parts: ['', '⌥ Space', ', drop it.'] },
-  { d: 2200, accent: AMBER, text: 'It’s kept.', parts: ['It’s ', 'kept.', ''] },
-  { d: 6000, accent: SKY, text: 'Your agent picks it up.', parts: ['Your agent ', 'picks it up.', ''] },
+  { d: 2600, accent: AMBER, text: 'It’s kept.', parts: ['It’s ', 'kept.', ''] },
+  { d: 5000, accent: SKY, text: 'Your agent picks it up.', parts: ['Your agent ', 'picks it up.', ''] },
 ]
 const START = BEATS.reduce((a, b, i) => [...a, i ? a[i - 1] + BEATS[i - 1].d : 0], [])
 const TOTAL = START.at(-1) + BEATS.at(-1).d
@@ -52,8 +51,8 @@ const KEYS = (() => {
   return [...THOUGHT.slice(TYPED.length)].map((ch, i) => (t += 80 + ((i * 37) % 5) * 14 + (ch === ' ' ? 60 : 0)))
 })()
 
-// The doc keeps being written through "kept" and the agent: you never left it.
-const PARA = { lines: [96, 88, 54], from: START[1] + 500, to: TOTAL - 600 }
+// Back to the doc once it's kept: the next paragraph writes on.
+const PARA = { lines: [96, 88, 54], from: START[1] + 450, to: START[2] + 150 }
 {
   const total = PARA.lines.reduce((a, b) => a + b, 0)
   let at = PARA.from
@@ -69,13 +68,15 @@ const PARA = { lines: [96, 88, 54], from: START[1] + 500, to: TOTAL - 600 }
 function beatAt(t) {
   const i = beatIndex(t)
   const ms = t - START[i]
-  const b = { i, cap: i === 0, text: '', pill: false, para: t >= PARA.from, writing: -1, ask: 0, agent: 0 }
+  // look: later, the box is open on today's notes. done: your agent's line is under your note.
+  const b = { i, cap: i === 0, text: '', pill: false, para: t >= PARA.from, writing: -1, look: false, list: false, done: false }
   if (i === 0) b.text = TYPED + THOUGHT.slice(TYPED.length, TYPED.length + KEYS.filter((k) => k <= ms).length)
   if (i === 1) b.pill = ms >= 120 && ms < 2000
   b.writing = PARA.spans.findIndex(([a, z]) => t >= a && t < z)
   if (i === 2) {
-    b.ask = Math.max(0, Math.min(ASK.length, Math.floor((ms - 350) / 30)))
-    b.agent = ms < 1500 ? 1 : ms < 2200 ? 2 : ms < 3000 ? 3 : 4
+    b.look = ms >= 400
+    b.list = ms >= 700
+    b.done = ms >= 1600
   }
   return b
 }
@@ -136,7 +137,6 @@ function useClock() {
   return `${day} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`
 }
 
-const hm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 function Walkthrough({ page }) {
   const m = useMobile()
@@ -164,7 +164,8 @@ function Walkthrough({ page }) {
   const playing = inView && !reduce && !held && !menu && !log && !live && !page.overlay
   const w = useWalkthrough(playing, reduce)
   const { beat } = w
-  useEffect(() => { if (!beat.cap) setLog(false) }, [beat.cap])
+  const open = beat.cap || beat.look
+  useEffect(() => { if (!open) setLog(false) }, [open])
 
   const jump = (i) => { release(); setLive(false); w.jump(i) }
 
@@ -277,10 +278,10 @@ function useFitHeight() {
 }
 
 /**
- * On desktop the screen runs to the viewport edge. When the column is too narrow to show both
- * windows (the terminal ends at x 936), the whole desktop scales down rather than cutting it off.
+ * On desktop the screen runs to the viewport edge. When the column is too narrow to show the
+ * whole doc (it ends at x 752), the desktop scales down rather than cutting it off.
  */
-const FIT_WIDTH = 960
+const FIT_WIDTH = 800
 function Fit({ height, children }) {
   const outer = useRef(null)
   const [width, setWidth] = useState(FIT_WIDTH)
@@ -354,23 +355,23 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
         </div>
       </div>
 
-      <Doc m={m} w={w} beat={beat} />
-      <Terminal m={m} beat={beat} kept={kept} />
+      <Doc w={w} beat={beat} />
 
-      {/* The capture box: the demo typing, or you */}
+      {/* The capture box: the demo typing, you, or later, open on today's notes */}
       <AnimatePresence>
-        {(beat.cap || live) && (
+        {(beat.cap || beat.look || live) && (
           <motion.div key="capture"
             initial={{ opacity: 0 }} animate={{ opacity: 1, scale: 1, transition: { duration: 0.15 } }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14 } }}
             ref={box}
-            style={{ position: 'absolute', left: 56, top: 296, zIndex: 5 }}>
+            style={{ position: 'absolute', left: BOX_X, top: BOX_Y, zIndex: 5 }}>
             {live ? (
               <CapturePanel value={draft} onChange={setDraft} onSubmit={submit} onCancel={cancel}
                 expanded={log} onToggle={() => setLog((x) => !x)} />
             ) : (
               <div onClick={(e) => { if (!e.target.closest('button')) goLive() }} style={{ cursor: 'text' }}>
-                <CapturePanel demo value={beat.text} expanded={log} onToggle={() => setLog((x) => !x)} />
+                <CapturePanel demo value={beat.text} expanded={log || beat.list} onToggle={() => setLog((x) => !x)}
+                  annotate={(n) => beat.done && n.id === kept?.id && <AgentLine mine={kept.mine} />} />
               </div>
             )}
           </motion.div>
@@ -380,7 +381,7 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
         {beat.pill && !live && (
           <motion.div key="kept" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.25 } }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            style={{ position: 'absolute', left: 56, top: 304, zIndex: 5 }}>
+            style={{ position: 'absolute', left: BOX_X, top: BOX_Y + 8, zIndex: 5 }}>
             <Kept count={t.count} />
           </motion.div>
         )}
@@ -389,18 +390,23 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
   )
 }
 
+// The doc fills the screen; the box sits over its middle, as the real panel does.
+const DOC_W = 720
+const BOX_X = 32 + (DOC_W - 480) / 2
+const BOX_Y = 240
+
 const Bar = ({ w, h = 6, r = 3 }) => <div style={{ width: w, height: h, borderRadius: r, background: '#3a3c42', flexShrink: 0 }} />
 
-/** The proposal being written. Its last paragraph grows under a caret, beat after beat. */
-function Doc({ m, w, beat }) {
+/** The proposal being written. Once your thought is kept, the next paragraph grows under a caret. */
+function Doc({ w, beat }) {
   const line = (width, k) => <div key={k} style={{ width: `${width}%`, height: 9, borderRadius: 5, background: '#2a2c32', flexShrink: 0 }} />
   return (
-    <div style={{ position: 'absolute', left: 32, top: 62, width: m ? 340 : 480, height: 600, zIndex: 1, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
+    <div style={{ position: 'absolute', left: 32, top: 62, width: DOC_W, height: 600, zIndex: 1, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
       <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderBottom: '1px solid #222429' }}>
         <Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} />
         <span style={{ flex: 1, textAlign: 'center', color: '#8a8c93', fontSize: 13, fontFamily: 'Inter, system-ui' }}>{PROJECT}</span>
       </div>
-      <div style={{ padding: m ? '40px' : '48px 56px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: '48px 96px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <p style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, fontFamily: 'Inter, system-ui', color: INK }}>{PROJECT}</p>
         <div style={{ height: 8 }} />
         {[100, 94, 98, 60].map(line)}
@@ -439,55 +445,16 @@ function Kept({ count }) {
   )
 }
 
-/* ───────────────────────── The agent ───────────────────────── */
-
-const MONO = '"Geist Mono", ui-monospace, monospace'
-
-/**
- * Your agent's terminal, beside the doc rather than over it. It doesn't come forward or ask
- * for you: it reads what you dropped while you keep writing, and it's there when you look.
- */
-function Terminal({ m, beat, kept }) {
-  const reduce = useReducedMotion()
-  const forward = beat.i === 2
-  const step = beat.agent
-  const reveal = (n) => ({
-    initial: false,
-    animate: { opacity: step >= n ? 1 : 0, y: step >= n || reduce ? 0 : 4 },
-    transition: { duration: step >= n ? 0.28 : 0.2, ease: EASE_OUT },
-  })
-  const text = kept?.text ?? THOUGHT
-  const reply = kept?.mine
-    ? 'You dropped this mid-focus. Want me to put it on today’s list, or keep it for your weekly review?'
-    : 'You dropped this mid-focus. They open at 9 tomorrow. Want me to put a call on your calendar for 9:15?'
-  const typing = forward && beat.ask < ASK.length
-
+/** Your agent's result, under your note in pmdr's own list. A check, a few words, sky. */
+function AgentLine({ mine }) {
   return (
-    <motion.div
-      initial={false}
-      animate={{ opacity: forward ? 1 : 0.8 }}
-      transition={{ duration: 0.45, ease: EASE_OUT }}
-      style={{ position: 'absolute', left: m ? 384 : 544, top: 230, width: m ? 388 : 392, zIndex: 3, borderRadius: 12, overflow: 'clip', background: '#0C0D10', boxShadow: '0 0 0 1px #2A2C32, 0 30px 80px #000000A0' }}
-    >
-      <div style={{ height: 36, display: 'flex', alignItems: 'center', gap: 8, padding: '0 14px', borderBottom: '1px solid #1E2026' }}>
-        <Bar w={11} h={11} r={6} /><Bar w={11} h={11} r={6} /><Bar w={11} h={11} r={6} />
-        <span style={{ flex: 1, textAlign: 'center', color: '#6A6C73', fontFamily: MONO, fontSize: 12, lineHeight: '16px' }}>agent — ~/proposal</span>
-      </div>
-      <div style={{ padding: '20px 20px 26px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p style={{ fontFamily: MONO, fontSize: 13, lineHeight: '20px', color: INK, display: 'flex', alignItems: 'center', whiteSpace: 'pre' }}>
-          <span style={{ color: '#6A6C73' }}>&gt; </span>{forward ? ASK.slice(0, beat.ask) : ''}
-          {(!forward || typing) && <span style={{ width: 7, height: 15, background: typing ? '#B4B6BC' : '#4A4C53', marginLeft: 1 }} />}
-        </p>
-        <motion.p {...reveal(2)} style={{ fontFamily: MONO, fontSize: 13, lineHeight: '20px', color: SKY }}>
-          ⏺ <span style={{ color: '#B4B6BC' }}>pmdr notes --today --json</span>
-        </motion.p>
-        <motion.div {...reveal(3)} style={{ boxShadow: `inset 2px 0 0 ${AMBER}`, paddingLeft: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 15, lineHeight: '20px', color: INK, overflowWrap: 'anywhere' }}>{text}</span>
-          <span style={{ fontFamily: MONO, fontSize: 12, lineHeight: '16px', color: '#7C7E85' }}>during {PROJECT} · {hm(kept?.at ?? Date.now())}</span>
-        </motion.div>
-        <motion.p {...reveal(4)} style={{ fontSize: 14, lineHeight: '21px', color: '#B4B6BC' }}>{reply}</motion.p>
-      </div>
-    </motion.div>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, lineHeight: '16px', color: SKY }}>
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden style={{ flexShrink: 0 }}>
+        <motion.path d="M2.5 6.2 L5 8.5 L9.5 3.5" fill="none" stroke={SKY} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, ease: EASE_OUT, delay: 0.15 }} />
+      </svg>
+      {mine ? 'Picked up by your agent' : 'Your agent booked it · Fri 9:00'}
+    </span>
   )
 }
 

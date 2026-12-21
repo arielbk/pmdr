@@ -543,9 +543,10 @@ export function Caret() {
 /**
  * Quick capture: phase ring, one plain field, and a disclosure for today's notes (⌘/).
  * Enter saves and the panel goes away; Escape dismisses. Pass `demo` to type into it
- * without a real input; `large` is the hero's bigger box.
+ * without a real input; `large` is the hero's bigger box. `annotate(note)` can put a line
+ * under a note in the list, such as what an agent did with it.
  */
-export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expanded, onToggle, inputRef, onInputFocus, style, large }) {
+export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expanded, onToggle, inputRef, onInputFocus, style, large, annotate }) {
   const t = useTimer()
   const reduce = useReducedMotion()
   const [hovering, setHovering] = useState(false)
@@ -615,6 +616,9 @@ export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expand
               {notes.map((n) => [
                 <motion.span key={`${n.id}-t`} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums', color: '#91939D', minWidth: 40, whiteSpace: 'nowrap' }}>{clockTime(n.at)}</motion.span>,
                 <motion.span key={`${n.id}-n`} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ fontSize: 13, color: '#C9CACD', minHeight: 18, display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.text}</motion.span>,
+                annotate?.(n) && (
+                  <motion.span key={`${n.id}-a`} layout="position" style={{ gridColumn: 2, marginTop: -5 }}>{annotate(n)}</motion.span>
+                ),
               ])}
             </AnimatePresence>
           </div>
