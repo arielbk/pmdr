@@ -496,10 +496,17 @@ function SetupChat({ m, skill }) {
   const shown = SKILLS.find((k) => k.name === skill)
   return (
     <div ref={ref} style={{ width: m ? '100%' : 440, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Reveal y={10} style={{ alignSelf: 'flex-end', maxWidth: 300, padding: '10px 14px', borderRadius: 16, background: '#22252b', fontSize: 15, lineHeight: '22px' }}>
-        Set up pmdr for me. I’d rather hear about things on my breaks.
+      {/* Named and tinted, so a skim can tell the ask from the answer. */}
+      <Reveal y={10} style={{ alignSelf: 'flex-end', maxWidth: m ? 250 : 280, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+        {/* A skill's example isn't an answer to this, so it steps back while one is showing. */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, opacity: shown ? 0.35 : 1, transition: 'opacity .2s' }}>
+        <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--muted)', paddingRight: 4 }}>You</span>
+        <span style={{ padding: '10px 14px', borderRadius: '16px 16px 4px 16px', background: '#24405a', fontSize: 15, lineHeight: '22px' }}>
+          Set up pmdr for me. I’d rather hear about things on my breaks.
+        </span>
+        </div>
       </Reveal>
-      <AgentMessage on={on} delay={0.5} style={{ maxWidth: 400 }}>
+      <AgentMessage label={shown && !shown.own ? `Your agent · ${shown.name}` : 'Your agent'} on={on} delay={0.5} style={{ maxWidth: 400 }}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={shown?.name ?? 'setup'}
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
