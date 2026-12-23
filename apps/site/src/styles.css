@@ -48,8 +48,9 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
   padding: 28px 48px;
   transition: padding 0.3s var(--ease-out), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
-/* At the top it rides along with the page (set per scroll in useNavState), so no transition. */
-.nav.top { transform: translateY(var(--top-y, 0px)); transition: padding 0.3s var(--ease-out); }
+/* At the top it's part of the page and scrolls away with it. `top` cancels out the transform, which
+   matches .hidden's so that switching to hidden has no movement to animate. */
+.nav.top { position: absolute; top: 160px; transform: translateY(-160px); transition: padding 0.3s var(--ease-out); }
 /* Out of the way while reading down; the scrim hangs below the bar, so clear its full height.
    Keyboard focus brings it back. */
 .nav.hidden { transform: translateY(-160px); padding-block: 20px; }
@@ -115,8 +116,31 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 
 /* Spine */
 .spine { position: relative; width: 24px; }
-.spine-track, .spine-fill { position: absolute; left: 11px; width: 2px; top: 0; bottom: 0; }
+/* 1px into the next segment, so a fractional height can't leave a hairline gap at the join. */
+.spine-line { position: absolute; left: 11px; width: 2px; top: 0; bottom: -1px; overflow: hidden; }
+.spine-reveal, .spine-fill { position: absolute; inset: 0; will-change: transform; }
+.spine-reveal { overflow: hidden; }
+/* Filled up to the reading line, 62% down the screen (LINE in thread.jsx). The insets shrink the
+   view to that line, so progress runs from the spine's top crossing it to its bottom crossing it. */
+@supports (animation-timeline: view()) {
+  .spine { view-timeline: --spine block; view-timeline-inset: 62% 38%; }
+  .spine-reveal { animation: spine-reveal linear both; animation-timeline: --spine; }
+  .spine-fill { animation: spine-fill linear both; animation-timeline: --spine; }
+}
+.spine-reveal.empty { visibility: hidden; }
+.spine-reveal.full, .spine-reveal.full .spine-fill { animation: none; }
+@keyframes spine-reveal { from { transform: translateY(-100%); } to { transform: translateY(0%); } }
+@keyframes spine-fill { from { transform: translateY(100%); } to { transform: translateY(0%); } }
 .node { position: absolute; border-radius: 999px; display: grid; place-items: center; }
+
+/* A step's glow. Only its opacity moves, so the blur doesn't have to be redrawn. */
+.glow {
+  position: absolute; border-radius: 50%; filter: blur(28px); pointer-events: none;
+  opacity: 0; will-change: transform;
+  animation: glow 7s ease-in-out 0.2s infinite alternate both paused;
+}
+.glow.on { animation-play-state: running; }
+@keyframes glow { 0% { opacity: 0; } 15% { opacity: 0.1; } 60% { opacity: 0.07; } 100% { opacity: 0.1; } }
 
 /* Cards */
 .card { background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 20px 40px #00000066; }

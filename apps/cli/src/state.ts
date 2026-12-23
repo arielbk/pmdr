@@ -270,7 +270,11 @@ export function createStateModule(
         closeSync(openSync(advanceLockFile, "wx"));
         break;
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+        const code = (e as NodeJS.ErrnoException).code ?? "";
+        // Can't write here, as in an agent's sandbox. Go on without the lock:
+        // clearing a finished break quietly does nothing, and status still reads.
+        if (["EACCES", "EPERM", "EROFS"].includes(code)) return fn();
+        if (code !== "EEXIST") throw e;
       }
       try {
         const age = Math.abs(Date.now() - statSync(advanceLockFile).mtimeMs);

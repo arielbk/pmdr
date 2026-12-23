@@ -345,6 +345,40 @@ describe("createWatcher", () => {
       ]);
     });
 
+    it("dates idle the same when something else cleared the break on waking", () => {
+      start("a");
+      const w = watcher();
+      w.start();
+      now = T0 + 300 * MIN;
+      store.advancePhaseIfExpired(now);
+      expect(w.poll()).toEqual([]); // gone; confirmed on the next look
+      now += 500;
+      expect(w.poll()).toEqual([
+        { type: "break", at: T0 + 25 * MIN, project: "Work" },
+        { type: "idle", at: T0 + 25 * MIN + STALE_BREAK_THRESHOLD_MS },
+      ]);
+    });
+
+    it.each(["a", undefined])("sends one break if the clock steps back (id %s)", (id) => {
+      store.writeState({
+        startedAt: T0,
+        durationMs: 25 * MIN,
+        pausedAt: null,
+        accumulatedPauseMs: 0,
+        project: "Work",
+        phase: "focus",
+        ...(id ? { id } : {}),
+      });
+      const w = watcher();
+      w.start();
+      now = T0 + 25 * MIN + 100;
+      expect(w.poll()).toMatchObject([{ type: "break" }]);
+      now -= 300;
+      expect(w.poll()).toEqual([]);
+      now += 500;
+      expect(w.poll()).toEqual([]);
+    });
+
     it("puts notes and timer changes from one poll in the order they happened", () => {
       start("a");
       const w = watcher();
