@@ -219,4 +219,36 @@ describe("publishable CLI package", () => {
     expect(packageJson.publishConfig?.access).toBe("public");
     expect(packageJson.files).toEqual(["dist", "bundled-app"]);
   });
+
+  it("needs a Node that has what the prompt library imports", () => {
+    const read = (path: string) =>
+      JSON.parse(readFileSync(join(__dirname, path), "utf8")) as {
+        engines?: { node?: string };
+      };
+    const own = read("../../package.json").engines?.node;
+    const clack = read("../../node_modules/@clack/prompts/package.json");
+
+    expect(own).toBe(">=20.12.0");
+    expect(own).toBe(clack.engines?.node?.replace(" ", ""));
+  });
+
+  it("writes the README before npm packs it", () => {
+    const packageJson = JSON.parse(
+      readFileSync(join(__dirname, "../../package.json"), "utf8"),
+    ) as { scripts?: Record<string, string> };
+
+    expect(packageJson.scripts?.prepack).toBe("node src/package-readme.ts");
+  });
+});
+
+describe("maintainer-only skills", () => {
+  it("are hidden from `npx skills add arielbk/pmdr`", () => {
+    const skill = readFileSync(
+      join(__dirname, "../../../../.claude/skills/release/SKILL.md"),
+      "utf8",
+    );
+    const frontmatter = skill.split("---")[1];
+
+    expect(frontmatter).toMatch(/^metadata:\n {2}internal: true$/m);
+  });
 });

@@ -18,7 +18,7 @@ packages/
 
 ## Requirements
 
-- Node 18+ and pnpm 9
+- Node 20.12+ and pnpm 9
 - (Menubar only) macOS 14+, Xcode 15+, and [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 
 ## Developing

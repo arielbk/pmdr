@@ -670,7 +670,7 @@ function Close({ m }) {
       {m && <p style={{ fontSize: 15, lineHeight: '22px', color: 'var(--muted)' }}>Or, at your computer, install it now:</p>}
       <NpmPill />
       <p style={{ color: 'var(--faint)', fontSize: 14, lineHeight: '20px' }}>
-        Free. Menu bar app for macOS 14+, CLI anywhere Node 18+ runs.
+        Free. Menu bar app for macOS 14+, CLI anywhere Node 20.12+ runs.
       </p>
     </Reveal>
   )
