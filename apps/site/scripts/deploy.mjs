@@ -30,7 +30,7 @@ const TIMEOUT_MS = 10_000
 const POLL_MS = 1_000
 // Good checks needed in a row, so at least a minute. Polling only reaches the Cloudflare location
 // nearest to us; the long run is there to give the others time as well. Stragglers have been seen
-// 12 s after a deploy first showed up.
+// 30 s after a deploy finished.
 const GOOD_CHECKS = 60
 const WAIT_LIMIT_MS = 5 * 60_000
 
