@@ -11,6 +11,12 @@ import type { SkillInstallState } from "../agent-skill.js";
 const SKILL_UNAVAILABLE: SkillInstallState = {
   install: "unavailable",
   installedPath: null,
+  reason: "npx is not on PATH",
+};
+
+const NO_AGENT: SkillInstallState = {
+  install: "no-agent",
+  installedPath: null,
   reason: "no agent skills directory on this machine",
 };
 
@@ -67,6 +73,7 @@ function harness(
     confirmAnswers?: Answer[];
     installCode?: number;
     skillInstallOk?: boolean;
+    gitMissing?: boolean;
   } = {},
 ): Harness {
   const out: string[] = [];
@@ -111,12 +118,14 @@ function harness(
     recordAppDecline: () => {
       state.appDeclines += 1;
     },
-    // Defaults to a machine with no coding agent on it, so every test that is
+    // Defaults to a machine that cannot install skills, so every test that is
     // not about the skill keeps asserting against an app-only setup.
     skillState: () => SKILL_UNAVAILABLE,
     installSkill: () => {
       state.skillInstalls += 1;
-      return { ok: overrides.skillInstallOk ?? true };
+      return overrides.skillInstallOk === false
+        ? { ok: false, gitMissing: overrides.gitMissing ?? false }
+        : { ok: true };
     },
     recordMarker: () => {
       state.markers += 1;
@@ -152,7 +161,12 @@ function stripHarnessKeys(
   overrides: Record<string, unknown>,
 ): Partial<SetupDeps> {
   const copy = { ...overrides };
-  for (const key of ["confirmAnswers", "installCode", "skillInstallOk"]) {
+  for (const key of [
+    "confirmAnswers",
+    "installCode",
+    "skillInstallOk",
+    "gitMissing",
+  ]) {
     delete copy[key];
   }
   return copy as Partial<SetupDeps>;
@@ -315,16 +329,28 @@ describe("the agent skill step", () => {
     expect(h.out.join("\n")).toContain("Set up pmdr for me");
   });
 
-  it("says nothing at all when there is no agent on the machine", async () => {
-    const h = harness({ confirmAnswers: ["yes", "yes"] });
+  it("prints one line, and asks nothing, when it finds no agent", async () => {
+    // Only a few agents' directories are checked, so "none found" can also mean
+    // an agent pmdr does not know about, such as Cursor.
+    const h = harness({
+      confirmAnswers: ["yes", "yes"],
+      skillState: () => NO_AGENT,
+    });
 
     const result = await runSetup(h.deps);
 
     expect(result).toMatchObject({ skill: "unavailable" });
     expect(h.skillInstalls).toBe(0);
     expect(h.asked.some((q) => q.includes("agent skill"))).toBe(false);
-    // Someone who has never heard of agent skills should not be told why they
-    // cannot have one on the way to their first pomodoro.
+    const lines = h.out.filter((line) => line.includes("skill"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("npx skills add arielbk/pmdr");
+  });
+
+  it("says nothing when the installer cannot run here", async () => {
+    const h = harness({ confirmAnswers: ["yes", "yes"] });
+
+    expect(await runSetup(h.deps)).toMatchObject({ skill: "unavailable" });
     expect(h.out.join("\n")).not.toContain("skill");
   });
 
@@ -339,6 +365,7 @@ describe("the agent skill step", () => {
     expect(result).toMatchObject({ skill: "already-installed" });
     expect(h.skillInstalls).toBe(0);
     expect(h.asked.some((q) => q.includes("agent skill"))).toBe(false);
+    expect(h.out.join("\n")).toContain("Set up pmdr for me");
   });
 
   it("names the command that adds it later when declined", async () => {
@@ -369,6 +396,29 @@ describe("the agent skill step", () => {
     expect(h.out.join("\n")).toContain("npx skills add arielbk/pmdr");
   });
 
+  it.each([
+    ["darwin", "xcode-select --install"],
+    ["linux", "Install git"],
+  ])(
+    "asks for git first on %s when that is why the install failed",
+    async (platform, expected) => {
+      const h = harness({
+        platform,
+        confirmAnswers: platform === "darwin" ? ["yes", "yes", "yes"] : ["yes"],
+        skillState: () => SKILL_INSTALLABLE,
+        skillInstallOk: false,
+        gitMissing: true,
+      });
+
+      const result = await runSetup(h.deps);
+
+      expect(result).toMatchObject({ skill: "needs-git" });
+      const output = h.out.join("\n");
+      expect(output).toContain(expected);
+      expect(output).toContain("npx skills add arielbk/pmdr");
+    },
+  );
+
   it("writes no marker when cancelled at the skill offer", async () => {
     const h = harness({
       confirmAnswers: ["yes", "yes", "cancelled"],
@@ -383,11 +433,13 @@ describe("the agent skill step", () => {
 describe("setup summary", () => {
   it("points at the commands worth knowing", () => {
     const lines = summaryLines({
+      platform: "darwin",
       app: "installed",
       loginItem: true,
       skill: "unavailable",
     }).join("\n");
 
+    expect(lines).toContain('pmdr note "..."');
     expect(lines).toContain("pmdr status");
     expect(lines).toContain("pmdr today");
     expect(lines).toContain("pmdr project");
@@ -396,6 +448,7 @@ describe("setup summary", () => {
 
   it("names the retry when the install failed", () => {
     const lines = summaryLines({
+      platform: "darwin",
       app: "failed",
       loginItem: false,
       skill: "unavailable",
@@ -409,6 +462,7 @@ describe("setup summary", () => {
     // silently leaves it describing an older interface. This line is the only
     // place someone reliably learns that.
     const lines = summaryLines({
+      platform: "darwin",
       app: "installed",
       loginItem: true,
       skill: "installed",
@@ -419,6 +473,7 @@ describe("setup summary", () => {
 
   it("stays quiet about the skill where there was no skill step", () => {
     const lines = summaryLines({
+      platform: "darwin",
       app: "installed",
       loginItem: true,
       skill: "unavailable",

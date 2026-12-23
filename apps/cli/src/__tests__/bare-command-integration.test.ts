@@ -141,6 +141,10 @@ describe("plain `pmdr` with non-interactive streams", () => {
     expect(result.stderr.trim().split("\n")).toHaveLength(1);
     expect(result.stderr).toContain("interactive terminal");
     expect(result.stderr).toContain("pmdr app install");
-    expect(result.stderr).toContain("npx skills add arielbk/pmdr");
+    // The short `npx skills add arielbk/pmdr` asks questions, so it fails in
+    // exactly the place this message is printed.
+    expect(result.stderr).toContain(
+      "npx -y skills add arielbk/pmdr -g -s pmdr-cli set-up-pmdr -y",
+    );
   });
 });
