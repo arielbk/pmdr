@@ -14,6 +14,25 @@ import { createMenubarApp } from "../menubar-app.js";
 
 const BINARY = "/Users/x/Applications/pmdr.app/Contents/MacOS/pmdr";
 
+/**
+ * Reads the label with a real plist parser: Apple's on macOS, where the file is
+ * used, and Python's plistlib elsewhere.
+ */
+function readPlistLabel(path: string): string {
+  const [command, args] =
+    process.platform === "darwin"
+      ? ["/usr/libexec/PlistBuddy", ["-c", "Print :Label", path]]
+      : [
+          "python3",
+          [
+            "-c",
+            "import plistlib, sys; print(plistlib.load(open(sys.argv[1], 'rb'))['Label'])",
+            path,
+          ],
+        ];
+  return execFileSync(command, args, { encoding: "utf8" }).trim();
+}
+
 describe("login item plist", () => {
   it("labels the agent with the app's bundle id", () => {
     expect(loginItemPlist(BINARY)).toContain(
@@ -30,17 +49,11 @@ describe("login item plist", () => {
     expect(plist).toContain("<key>RunAtLoad</key>\n  <true/>");
   });
 
-  it("is parseable by the system plist reader", () => {
+  it("is parseable by a real plist reader", () => {
     const path = join(mkdtempSync(join(tmpdir(), "pmdr-plist-")), "agent.plist");
     writeFileSync(path, loginItemPlist(BINARY));
 
-    const label = execFileSync(
-      "/usr/libexec/PlistBuddy",
-      ["-c", "Print :Label", path],
-      { encoding: "utf8" },
-    ).trim();
-
-    expect(label).toBe("dev.pmdr.menubar");
+    expect(readPlistLabel(path)).toBe("dev.pmdr.menubar");
   });
 });
 
