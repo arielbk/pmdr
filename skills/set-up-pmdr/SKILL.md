@@ -1,0 +1,42 @@
+---
+name: set-up-pmdr
+description: Sets pmdr up for how the user works — asks a few questions about their day, installs the pmdr agent skills that fit (watch-my-notes, plan-my-day, spot-my-patterns), and schedules them with whatever the agent offers. Use when the user says "set up pmdr for me", "configure pmdr", "what can my agent do with pmdr", or has just installed pmdr and wants agent help.
+---
+
+# set-up-pmdr
+
+pmdr collects the user's stray thoughts, stamped with what they were focusing on. Agents decide what to do with them. This skill sets that up to fit the user's workflow. It is a short conversation, not a form.
+
+## 1. Check pmdr
+
+Run `pmdr --version`. If it's missing, tell the user to install it (`npm install -g @pmdr/cli`, then `pmdr setup`) and stop. Make sure the `pmdr-cli` skill is installed too: it's the command reference the other skills rely on.
+
+## 2. Ask how they work
+
+Ask in plain words, a few questions at a time. Skip anything you already know.
+
+- **Background help.** "When you drop a note mid-focus, should I work on it in the background and bring it back on your next break?" → `watch-my-notes`. If yes: how often to check (default hourly), working hours, and how to reach them (this chat, a message, a file they open).
+- **Morning plan.** "Want a plan each morning built from yesterday's notes?" → `plan-my-day`. If yes: what time, and is there a calendar you can read.
+- **Patterns.** "Want a weekly look at when you get interrupted and what to change?" → `spot-my-patterns`. If yes: which day.
+
+Fewer is better. If they're unsure, start with one and add more later.
+
+## 3. Install what they chose
+
+From the pmdr repo, one skill at a time:
+
+```sh
+npx -y skills add arielbk/pmdr -g -s <skill-name> -y
+```
+
+Install only what they said yes to.
+
+## 4. Schedule it
+
+Use whatever your agent offers for recurring work: a cron job, a scheduled task, a `/loop`, a background agent. Set up each chosen skill at the cadence the user picked. If your agent can't run anything on a schedule, say so and offer the manual version ("say 'plan my day' each morning").
+
+## 5. Make it theirs
+
+Tell the user the skills are plain text and they can change them, or ask you to write a new one. Anything built on `pmdr log --json` (notes and focus history) and `pmdr status --json` (focus or break, right now) works the same way.
+
+Finish with a short summary: what's installed, when each runs, and how to turn it off.

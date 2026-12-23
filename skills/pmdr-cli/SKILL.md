@@ -22,7 +22,8 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 | `pause` | Pause running timer | `pmdr pause` |
 | `resume` | Resume paused timer | `pmdr resume` |
 | `stop` | Stop & discard timer | `pmdr stop` |
-| `status` | Current timer state | `pmdr status --json` |
+| `status` | Current timer state, including focus vs. break | `pmdr status --json` |
+| `note TEXT` | Capture a note, stamped with the current project and phase | `pmdr note "call the dentist"` |
 | `log` | Completions + notes over a date range | `pmdr log [--from YYYY-MM-DD] [--to YYYY-MM-DD] --json [--project NAME]` |
 | `today` | Alias for today's range | `pmdr today --json [--project NAME]` |
 | `project add NAME` | Create project | `pmdr project add "Work" [--color amber]` |
@@ -98,8 +99,14 @@ present with an empty `groups` array but populated `notes` means notes only.
 
 ```jsonc
 // pmdr status --json
-{ "state": "idle" }
-{ "state": "running" | "paused", "remainingMs": 1234567, "duration": 1500000, "startedAt": 1700000000000 }
+{ "state": "idle", "todayFocusBlocks": 3 }
+{ "state": "running" | "paused",
+  "phase": "focus" | "break",        // is the user focusing right now, or on a break?
+  "remainingMs": 1234567,
+  "endsAt": 1700001500000,          // epoch ms the phase ends; null while paused
+  "duration": 1500000, "startedAt": 1700000000000,
+  "completedFocusBlocks": 2, "todayFocusBlocks": 3, "longBreakEvery": 4,
+  "project": "Work", "projectColor": "sage" }   // project/projectColor only when set
 
 // pmdr log --json  (and pmdr today --json — same shape, a single-day range)
 {
@@ -114,7 +121,8 @@ present with an empty `groups` array but populated `notes` means notes only.
       ],
       "total": { "pomodoros": 2, "totalMs": 3000000 },
       "notes": [                         // ascending by time; [] when none
-        { "text": "slack derail", "at": 1785917700000, "sessionId": "", "project": "Work", "phase": "focus" }
+        // sessionId = the timer's id; project and phase are "" when no timer was running
+        { "text": "slack derail", "at": 1785917700000, "sessionId": "uuid…", "project": "Work", "phase": "focus" }
       ]
     },
     { "date": "2026-08-06", "groups": [ /* … */ ], "total": { "pomodoros": 1, "totalMs": 1500000 }, "notes": [] }
