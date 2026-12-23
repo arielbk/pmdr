@@ -3,7 +3,7 @@
 When the user says they started a pomodoro **N minutes ago** but never ran `pmdr start`, you can land the completion at the correct wall-clock time by shortening the duration:
 
 ```sh
-pmdr start --project "<name>" --duration $((25 - N))m --no-interactive
+pmdr start --project "<name>" --duration $((25 - N))m --detach
 ```
 
 Formula: `--duration = default_focus_minutes − N`. The default focus length is **25 minutes**, so:

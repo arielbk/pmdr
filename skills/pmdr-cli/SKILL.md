@@ -10,7 +10,7 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 ## Non-interactive contract
 
 - Read commands (`status`, `log`, `today`, `project list`) accept `--json`. **Always prefer `--json`** when consuming output programmatically — the human format may change.
-- `pmdr start` is interactive by default (prompts for project via `@clack/prompts`). To run from an agent, **always** pass `--project <name>` AND `--no-interactive`. The project will be auto-created if it doesn't exist.
+- `pmdr start` never prompts. Pass `--project <name>` so the session lands where you mean it to: without it, `start` reuses the last project. The project will be auto-created if it doesn't exist.
 - Errors → exit 1 with message on stderr. Success → exit 0.
 - `pmdr` with no subcommand is a router: it runs `pmdr setup` on a fresh install *if* stdin and stdout are a TTY, attaches to a session already running, or otherwise starts one. From an agent it never onboards and never blocks — but prefer the explicit subcommands, so what you asked for does not depend on the machine's state.
 
@@ -18,7 +18,7 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 
 | Command | Purpose | Non-interactive form |
 |---|---|---|
-| `start` | Begin a pomodoro | `pmdr start --project NAME --duration 25m --no-interactive [--force] [--detach]` |
+| `start` | Begin a pomodoro | `pmdr start --project NAME --duration 25m --detach [--force]` |
 | `pause` | Pause running timer | `pmdr pause` |
 | `resume` | Resume paused timer | `pmdr resume` |
 | `stop` | Stop & discard timer | `pmdr stop` |
@@ -196,8 +196,8 @@ pmdr status --json
 # 2. Ensure project exists (idempotent — start auto-creates)
 pmdr project list --json
 
-# 3. Start a 25-minute session, backgrounded
-pmdr start --project "Deep Work" --duration 25m --no-interactive &
+# 3. Start a 25-minute session and return
+pmdr start --project "Deep Work" --duration 25m --detach
 
 # 4. Later, summarize the day
 pmdr today --json
@@ -213,4 +213,4 @@ pmdr log --from 2026-08-01 --to 2026-08-07 --json
 
 ## Source
 
-Repo: `/Users/arielbk/Projects/side/pmdr` — CLI at `apps/cli/src/`. Run `pmdr --help` or `pmdr <cmd> --help` to confirm flags after upgrades.
+Repo: <https://github.com/arielbk/pmdr> — CLI at `apps/cli/src/`. Run `pmdr --help` or `pmdr <cmd> --help` to confirm flags after upgrades.

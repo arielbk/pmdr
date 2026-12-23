@@ -25,6 +25,9 @@ coverage
 # Bundled macOS app (built by scripts/build-menubar-zip.sh, shipped in the npm package)
 apps/cli/bundled-app/
 
+# npm copy of the root README (written by apps/cli/src/package-readme.ts)
+apps/cli/README.md
+
 # Build Outputs
 .next/
 out/
