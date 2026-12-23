@@ -36,21 +36,22 @@ pnpm build        # rebuild the CLI
 A release is **one version**, decided up front and stamped before anything is built:
 
 ```sh
-pnpm release:version X.Y.Z                     # stamp both manifests: CLI package + MARKETING_VERSION
-pnpm menubar:zip                               # build the app zip from the stamped sources
-pnpm release:pmdr -- --dry-run --version X.Y.Z # verify the tarball
-pnpm release:pmdr -- --version X.Y.Z           # build, pack, publish to npm
+pnpm release:version X.Y.Z   # stamp both manifests: CLI package + MARKETING_VERSION
+git commit -am "chore: release X.Y.Z" && git push origin main
+pnpm release:ship            # on a Mac: build and check the app, then push the tag
 ```
 
-The stamp comes first because the zip bakes in whatever `MARKETING_VERSION` said when it was built — build it before stamping and the release will refuse the stale zip. In place of `pnpm menubar:zip` you can take the CI-built app with `gh run download --name pmdr-app --dir apps/cli/bundled-app`, as long as CI built it from the same stamped commit (`--app-artifact <downloaded-dir>` lets the release stage a downloaded directory for you).
+`release:ship` builds the menubar app on your Mac, because GitHub often has no macOS runner free. It checks the zip with `scripts/verify-menubar-zip.sh` (signature valid, every Mach-O universal), runs the tests that need macOS, attaches the app to a draft GitHub release and pushes the tag. The tag starts `.github/workflows/release.yml`, which runs on Linux: it tests the CLI, publishes to npm and takes the release out of draft.
 
-The flow lives in `apps/cli/src/release.ts`; `release:pmdr` stamps `apps/cli/package.json`, builds, `npm pack`s to `dist/releases/`, and publishes — it never writes `MARKETING_VERSION`, which is `release:version`'s job. Tagging and the GitHub release are manual.
+The stamp comes first because the zip bakes in whatever `MARKETING_VERSION` said when it was built. The publishing step is `release:pmdr` (`apps/cli/src/release.ts`). To see what it would publish, run `pnpm menubar:zip`, then `pnpm release:pmdr -- --dry-run --version X.Y.Z`.
 
 A published release must carry the menubar app: the release refuses to stamp or publish unless `apps/cli/bundled-app/pmdr-app.zip` and its version sidecar are in place, and after packing it checks that the tarball really contains them. `--allow-missing-app` publishes a CLI-only release on purpose.
 
 It must also carry the _current_ app: the released version, the bundled zip's version and `MARKETING_VERSION` in `apps/menubar/project.yml` must all be the same number — any two agreeing is not enough. Shipping a zip built from older sources is worse than shipping none — `pmdr app install` only moves you to a newer version than the one installed, so a stale zip pins every user to the old app and leaves `pmdr app status` calling it up to date, and a zip matching its sources but not the released version does exactly that too. `--allow-missing-app` does not waive this; it permits shipping no app, not the wrong one. Prerelease versions are refused whenever a zip is present — a prerelease has to be a CLI-only release.
 
-`.github/workflows/menubar-app.yml` is where the app binary comes from: a macOS runner runs `xcodegen`, builds Release, checks the zip with `scripts/verify-menubar-zip.sh` (signature valid, every Mach-O universal), uploads it as the `pmdr-app` artifact, and then runs the install integration test against that zip, plus the login item tests. The full CLI test suite, lint and typecheck run in a separate Linux job in the same workflow, so they don't wait for a macOS runner.
+### CI
+
+`.github/workflows/checks.yml` runs the CLI tests, lint and type checks on Linux for every push and pull request. Nothing in CI builds the menubar app, so if you change `apps/menubar`, build it on a Mac before merging: `pnpm menubar:zip && ./scripts/verify-menubar-zip.sh`.
 
 ## Running the menubar app
 

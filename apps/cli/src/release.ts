@@ -23,7 +23,7 @@ export type ReleaseCommand = {
 };
 
 /**
- * Where the release expects to find the CI-built menubar app. Kept as literals
+ * Where the release expects to find the built menubar app. Kept as literals
  * rather than imported from `bundled-app.ts` so this module stays runnable with
  * plain `node` (it is invoked as a script, before any build step).
  */
@@ -61,9 +61,6 @@ export function checkBundledApp(repoRoot: string): BundledAppCheck {
 
   return { ok: true, version, zipPath: paths.zip };
 }
-
-/** Artifact name the CI workflow uploads the bundled app under. */
-export const APP_ARTIFACT_NAME = "pmdr-app";
 
 /**
  * The version `apps/menubar` currently builds to — `MARKETING_VERSION` becomes
@@ -123,7 +120,6 @@ export function assertVersionsAgree(options: {
       `  ${describeDisagreement({ ...options, sourceVersion })}`,
       `  Stamp the version first:  pnpm release:version ${options.releaseVersion}`,
       "  Then rebuild the app:  pnpm menubar:zip",
-      `  Or take the CI-built one:  gh run download --name ${APP_ARTIFACT_NAME} --dir apps/cli/bundled-app`,
     ].join("\n"),
   );
 }
@@ -209,14 +205,13 @@ export function assertBundledApp(options: {
       `Refusing to publish ${packageName} without the bundled menubar app.`,
       `  ${check.problem}`,
       "  Build it locally:  pnpm menubar:zip",
-      `  Or take the CI-built one:  gh run download --name ${APP_ARTIFACT_NAME} --dir apps/cli/bundled-app`,
       "  Or pass --allow-missing-app to publish a CLI-only release on purpose.",
     ].join("\n"),
   );
 }
 
 /**
- * Consume a downloaded CI artifact: copy the zip and its version sidecar into
+ * Take an app built elsewhere: copy the zip and its version sidecar into
  * the directory `files` publishes from. Both must be present — half an artifact
  * would stage a zip whose version the CLI cannot read.
  */
@@ -428,7 +423,7 @@ export function runRelease(options: {
       repoRoot: options.repoRoot,
       artifactDir: resolve(options.appArtifactDir),
     });
-    process.stdout.write(`release: staged CI menubar app into ${staged}\n`);
+    process.stdout.write(`release: staged menubar app into ${staged}\n`);
   }
 
   // Gate before stamping: a refused release must not leave a bumped version behind.
@@ -537,7 +532,7 @@ export function parseReleaseArgs(args: string[]): ReleaseArgs {
       process.stdout.write(
         [
           "Usage: pnpm release:pmdr -- --dry-run (--version x.y.z | --bump patch|minor|major)",
-          "  --app-artifact <dir>   stage a downloaded CI pmdr-app artifact before packing",
+          "  --app-artifact <dir>   stage pmdr-app.zip and pmdr-app.json from <dir> before packing",
           "  --allow-missing-app    publish a CLI-only release without the menubar app",
           "  --stamp-only           write the version into both manifests and stop (pnpm release:version x.y.z)",
           "",

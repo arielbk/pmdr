@@ -10,6 +10,7 @@
     "setup": "pnpm install && pnpm build && pnpm --filter @pmdr/cli link --global",
     "release:pmdr": "node apps/cli/src/release.ts",
     "release:version": "node apps/cli/src/release.ts --stamp-only --version",
+    "release:ship": "./scripts/release-ship.sh",
     "brand:assets": "node scripts/generate-brand-assets.mjs",
     "menubar": "./scripts/menubar-run.sh",
     "menubar:gen": "./scripts/menubar-gen.sh",
