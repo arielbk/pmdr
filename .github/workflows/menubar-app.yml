@@ -87,8 +87,9 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      # Runs after the zip exists on purpose: this test skips itself unless
-      # apps/cli/bundled-app/pmdr-app.zip is there. The rest of the CLI tests
-      # run in the checks job.
-      - name: Test installing the freshly built app
-        run: pnpm --filter @pmdr/cli test app-install-integration
+      # The two test files that use macOS itself; the checks job runs the rest.
+      # app-install-integration comes after the build on purpose: it skips
+      # itself unless apps/cli/bundled-app/pmdr-app.zip is there. login-item
+      # also runs on Linux, but only here does it use Apple's plist reader.
+      - name: Test the app install and login item on macOS
+        run: pnpm --filter @pmdr/cli test app-install-integration login-item
