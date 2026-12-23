@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { EASE_OUT, Reveal, Spine, useCompact, useMobile, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
@@ -328,166 +328,90 @@ function Step({ m, n, flip, color, fill, title, body, visual, visualPad, glow, l
 /* ───────────────────────── Agent band ───────────────────────── */
 
 function AgentBand({ m }) {
-  const forks = [
-    { title: 'Drop what comes up.', body: 'Mostly it has nothing to do with the task. That’s fine. It’s the time and the interruption that count.', extra: <StampedNotes /> },
-    { title: 'Notices your patterns.', titleColor: AMBER, width: 460, body: 'Over a few weeks your agent sees the shape of your days, and helps you plan around it.', extra: <Week /> },
-  ]
-  const bandSpine = (nodes) => <Spine bg="var(--band)" track="#1d1f23" fill={SKY} nodes={nodes} />
+  const bandSpine = (top) => <Spine bg="var(--band)" track="#1d1f23" fill={SKY} nodes={[{ kind: 'ring', top, size: 20, color: SKY }]} />
   const h2 = (
-    <Reveal as="h2" className="display" style={{ fontSize: m ? 44 : 72, lineHeight: m ? '48px' : '72px', letterSpacing: '-0.04em', textAlign: m ? 'left' : 'right' }}>
-      One place for<br />your agent to look.<br /><span className="amber">Context included.</span>
+    <Reveal as="h2" className="display" style={{ fontSize: m ? 42 : 72, lineHeight: m ? '46px' : '72px', letterSpacing: '-0.04em', textAlign: m ? 'left' : 'right' }}>
+      {m ? <>Your notes<br />add up.</> : 'Your notes add up.'}<br />
+      <span className="amber">{m ? <>Your agent<br />notices.</> : 'Your agent notices.'}</span>
     </Reveal>
   )
   const p = (
-    <Reveal as="p" delay={0.12} y={8} style={{ color: 'var(--band-text)', fontSize: m ? 17 : 18, lineHeight: '28px', maxWidth: 380 }}>
-      Every note keeps when it came up and what it pulled you away from. One note is just a note.
-      A few weeks of them show your agent where your days actually go.
+    <Reveal as="p" delay={0.12} y={8} style={{ color: 'var(--band-text)', fontSize: m ? 17 : 18, lineHeight: m ? '26px' : '28px', maxWidth: 400, textAlign: m ? 'left' : 'right' }}>
+      Every note remembers when it came up. Over time, your agent sees where your days go, and helps you plan around it.
     </Reveal>
   )
   return (
     <div id="agent" className="band">
       {m ? (
-        <>
-          <MRow pt={112} pb={24} spine={bandSpine([{ kind: 'ring', top: 127, size: 20, color: SKY }])}>
-            {h2}{p}<div style={{ height: 16 }} /><NoteAnatomy m />
-          </MRow>
-          {forks.map((f, i) => (
-            <MRow key={i} pt={40} pb={i === forks.length - 1 ? 120 : 40}
-              spine={bandSpine([{ kind: 'dot', top: 52, size: 8, color: SKY }])}>
-              <ForkCard side="r" m {...f} />
-            </MRow>
-          ))}
-        </>
+        // Stacked, the payoff comes first: what the agent said, then the notes it came from.
+        <MRow pt={112} pb={120} gap={24} spine={bandSpine(125)}>
+          {h2}{p}<Insight m /><StampedNotes m />
+        </MRow>
       ) : (
-        <>
-          <DRow
-            left={h2} lStyle={{ padding: '180px 56px 40px 0' }}
-            spine={bandSpine([{ kind: 'ring', top: 206, size: 20, color: SKY }])}
-            right={<>{p}<NoteAnatomy /></>} rStyle={{ flexDirection: 'column', gap: 40, padding: '196px 0 40px 56px' }}
-          />
-          <DRow
-            left={<ForkCard side="l" {...forks[0]} />} lStyle={{ padding: '64px 0' }}
-            spine={bandSpine([{ kind: 'dot', top: 78, size: 8, color: SKY }, { kind: 'dot', top: 278, size: 8, color: SKY }])}
-            right={<ForkCard side="r" {...forks[1]} />} rStyle={{ padding: '264px 0 160px' }}
-          />
-        </>
+        <DRow
+          left={<>{h2}{p}</>} lStyle={{ flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'flex-start', gap: 28, padding: '180px 56px 180px 0' }}
+          spine={bandSpine(206)}
+          right={<><StampedNotes /><Insight /></>} rStyle={{ flexDirection: 'column', padding: '190px 0 180px 56px' }}
+        />
       )}
     </div>
   )
 }
 
-// What got dropped during one week of the proposal: rarely about the proposal, always stamped.
+// A few days of notes. The times line up in amber, so the pattern shows before it's read.
 const STAMPED = [
-  { t: 'Pulled into Slack again', at: 'Tue 14:20' },
-  { t: 'Call the dentist back', at: 'Wed 15:05' },
-  { t: 'Change of plan: demo moved to Thursday', at: 'Wed 16:40' },
-  { t: 'Lost the afternoon to a staging bug', at: 'Thu 14:50' },
+  { t: 'Pulled into Slack again', day: 'Tue', at: '14:20' },
+  { t: 'Call the dentist back', day: 'Wed', at: '15:05' },
+  { t: 'Demo moved to Thursday', day: 'Wed', at: '16:40' },
+  { t: 'Lost an hour to a staging bug', day: 'Thu', at: '14:50' },
 ]
 
-function StampedNotes({ on, align = 'flex-end' }) {
+function StampedNotes({ m }) {
+  const ref = useRef(null)
+  const on = useInView(ref, { once: true, margin: '0px 0px -20% 0px' })
+  const stamp = { flexShrink: 0, fontSize: m ? 13 : 14 }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', paddingTop: 8, width: '100%' }}>
+    <div ref={ref} style={{ width: '100%', maxWidth: 480, paddingTop: m ? 8 : 0 }}>
+      {m && <p style={{ fontSize: 14, lineHeight: '20px', color: 'var(--muted)', paddingBottom: 8 }}>What it noticed</p>}
       {STAMPED.map((n, i) => (
         <motion.div key={n.t}
           initial={{ opacity: 0, y: 6 }} animate={on ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.45, ease: EASE_OUT, delay: 0.45 + i * 0.08 }}
-          style={{ display: 'flex', flexDirection: 'column', alignItems: align, gap: 2, padding: '10px 0', borderTop: i ? '1px solid #22252b' : undefined }}>
-          <span style={{ fontSize: 16, lineHeight: '24px', color: 'var(--text)' }}>{n.t}</span>
-          <span className="mono" style={{ fontSize: 12, lineHeight: '16px', color: 'var(--dim)' }}>{n.at} · during Proposal</span>
+          transition={{ duration: 0.45, ease: EASE_OUT, delay: 0.1 + i * 0.08 }}
+          style={{ display: 'flex', alignItems: 'baseline', lineHeight: m ? '22px' : '24px', padding: m ? '12px 0' : '16px 0', borderTop: i ? '1px solid #22252b' : undefined }}>
+          <span className="mono" style={{ ...stamp, width: m ? 34 : 44, color: 'var(--muted)' }}>{n.day}</span>
+          <span className="mono" style={{ ...stamp, width: m ? 54 : 76, color: AMBER }}>{n.at}</span>
+          <span style={{ fontSize: m ? 16 : 18, minWidth: 0 }}>{n.t}</span>
         </motion.div>
       ))}
     </div>
   )
 }
 
-/**
- * A branch off the thread. The connector grows out of the spine first, then the
- * content arrives moving away from it: cause, then effect, overlapping.
- */
-function ForkCard({ side, m, title, titleColor = SKY, body, extra, width = 360 }) {
+/** What the notes add up to. On desktop a line runs down from the column of times into it. */
+function Insight({ m }) {
   const ref = useRef(null)
-  const on = useInView(ref, { once: true, margin: '0px 0px -38% 0px' })
-  // The connector belongs to the spine: it's out while the fill has reached this card and
-  // retracts with it on the way back up. The huge top margin keeps it out once scrolled past.
-  const reached = useInView(ref, { margin: '99999px 0px -38% 0px' })
-  const away = side === 'l' ? 14 : -14
-  const connector = (
-    <motion.div
-      style={{ width: m ? 20 : 72, height: 2, marginTop: m ? 15 : 17, marginLeft: m ? -20 : side === 'r' ? -8 : 0, marginRight: !m && side === 'l' ? -8 : 0, background: SKY, opacity: 0.7, flexShrink: 0, originX: side === 'l' ? 1 : 0 }}
-      initial={{ scaleX: 0 }} animate={{ scaleX: reached ? 1 : 0 }} transition={{ duration: 0.45, ease: EASE_OUT }}
-    />
-  )
-  const content = (
-    <div style={{ width: m ? '100%' : width, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8, alignItems: side === 'l' ? 'flex-end' : 'flex-start', textAlign: side === 'l' ? 'right' : 'left' }}>
-      <motion.p className="display" style={{ fontSize: m ? 28 : 32, lineHeight: m ? '32px' : '36px', letterSpacing: '-0.02em', color: titleColor }}
-        initial={{ opacity: 0, x: away }} animate={on ? { opacity: 1, x: 0 } : {}} transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.2 }}>
-        {title}
-      </motion.p>
-      <motion.p style={{ fontSize: 16, lineHeight: '24px' }}
-        initial={{ opacity: 0, x: away * 0.6 }} animate={on ? { opacity: 1, x: 0 } : {}} transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.28 }}>
-        {body}
-      </motion.p>
-      <motion.div style={{ paddingTop: 4, alignSelf: 'stretch' }} initial={{ opacity: 0 }} animate={on ? { opacity: 1 } : {}} transition={{ duration: 0.5, delay: 0.38 }}>
-        {extra && cloneElement(extra, { on, m, align: side === 'l' ? 'flex-end' : 'flex-start' })}
-      </motion.div>
-    </div>
-  )
+  const on = useInView(ref, { once: true, margin: '0px 0px -20% 0px' })
+  const delay = m ? 0.1 : 0.7
   return (
-    <div ref={ref} style={{ display: 'flex', gap: m ? 8 : 20, alignItems: 'flex-start', minWidth: 0 }}>
-      {side === 'l' ? <>{content}{connector}</> : <>{connector}{content}</>}
-    </div>
-  )
-}
-
-// How much of each focus block held. Mornings hold; afternoons get split.
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
-const PM = [0.3, 0.15, 0.5, 0.2, 0.25]
-
-function Week({ on, m }) {
-  const [hover, setHover] = useState(null)
-  const bar = (frac, d, row) => (
-    <div key={d} onMouseEnter={() => setHover(d)}
-      style={{ flex: 1, height: 22, borderRadius: 6, background: '#24262C', overflow: 'hidden', opacity: hover !== null && hover !== d ? 0.4 : 1, transition: 'opacity .2s' }}>
+    <div ref={ref} style={{ width: '100%', maxWidth: 480 }}>
+      {!m && (
+        <motion.div aria-hidden
+          style={{ width: 2, height: 48, marginLeft: 64, background: `linear-gradient(transparent, ${AMBER} 40%, ${SKY})`, originY: 0 }}
+          initial={{ scaleY: 0 }} animate={on ? { scaleY: 1 } : {}} transition={{ duration: 0.4, ease: EASE_OUT, delay: 0.45 }}
+        />
+      )}
       <motion.div
-        style={{ height: '100%', width: `${frac * 100}%`, background: SKY, borderRadius: frac < 1 ? '6px 0 0 6px' : 6, originX: 0 }}
-        initial={{ scaleX: 0 }}
-        animate={on ? { scaleX: 1 } : {}}
-        transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.5 + row * 0.25 + d * 0.06 }}
-      />
-    </div>
-  )
-  const gap = m ? 6 : 10
-  const label = { width: m ? 76 : 84, flexShrink: 0, fontSize: 13, lineHeight: '16px', color: 'var(--band-text)' }
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 12, width: '100%' }}>
-      <div onMouseLeave={() => setHover(null)}
-        style={{ background: '#0F1013', borderRadius: 16, boxShadow: '0 0 0 1px #22395A', padding: m ? '16px' : '20px 22px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap }}>
-          <span style={label}>Mornings</span>{DAYS.map((_, d) => bar(1, d, 0))}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap }}>
-          <span style={label}>Afternoons</span>{PM.map((f, d) => bar(f, d, 1))}
-        </div>
-        <div style={{ display: 'flex', gap, paddingLeft: (m ? 76 : 84) + gap }}>
-          {DAYS.map((d, i) => (
-            <span key={d} className="mono" style={{ flex: 1, fontSize: 11, lineHeight: '14px', color: hover === i ? 'var(--text)' : 'var(--dim)', transition: 'color .2s' }}>{d}</span>
-          ))}
-        </div>
-      </div>
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={on ? { opacity: 1, y: 0 } : {}}
-        transition={{ duration: 0.6, ease: EASE_OUT, delay: 1.3 }}
-        style={{ background: '#16171B', borderRadius: 16, padding: '16px 18px', display: 'flex', gap: 12, alignItems: 'flex-start' }}
-      >
-        <motion.svg width="18" height="18" viewBox="0 0 18 18" style={{ flexShrink: 0, marginTop: 2 }}
-          animate={on ? { rotate: 360 } : {}} transition={{ duration: 1.2, ease: EASE_OUT, delay: 1.3 }}>
+        initial={{ opacity: 0, y: 10 }} animate={on ? { opacity: 1, y: 0 } : {}}
+        transition={{ duration: 0.6, ease: EASE_OUT, delay }}
+        style={{ background: '#17191d', boxShadow: '0 0 0 1px #22395A', borderRadius: 16, padding: m ? 18 : '22px 24px', display: 'flex', gap: m ? 12 : 14, alignItems: 'flex-start' }}>
+        <motion.svg width={m ? 18 : 20} height={m ? 18 : 20} viewBox="0 0 18 18" aria-hidden style={{ flexShrink: 0 }}
+          animate={on ? { rotate: 360 } : {}} transition={{ duration: 1.2, ease: EASE_OUT, delay }}>
           <circle cx="9" cy="9" r="7" fill="none" stroke="#2F4A63" strokeWidth="2" />
           <circle cx="9" cy="9" r="7" transform="rotate(-90 9 9)" fill="none" stroke={SKY} strokeWidth="2" strokeLinecap="round" strokeDasharray="44" strokeDashoffset="14" />
         </motion.svg>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--dim)' }}>Your agent, Thursday evening</span>
-          <span style={{ fontSize: 16, lineHeight: '24px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: m ? 6 : 8, minWidth: 0 }}>
+          <span style={{ fontSize: 14, lineHeight: m ? '18px' : '20px', color: 'var(--muted)' }}>Your agent, Thursday evening</span>
+          <span style={{ fontSize: m ? 18 : 22, lineHeight: m ? '26px' : '30px', fontWeight: 300, letterSpacing: m ? undefined : '-0.01em' }}>
             Afternoons keep getting pulled apart. I’ve put tomorrow’s deep work at 9:00 and kept the afternoon for calls.
           </span>
         </div>
@@ -505,73 +429,6 @@ const SKILLS = [
   { name: 'Spot my patterns', does: 'Reads the weeks, not just the day.', reply: 'Third errand that came up during the proposal this week. Batch them on Friday?' },
   { name: 'Yours', does: 'Tell your agent how you work. It writes one.', reply: 'Tell me how you want notes like this handled and I’ll write the skill.', own: true },
 ]
-
-const CALLOUTS = [
-  { label: 'When it came up', depth: 44, color: AMBER },
-  { label: 'What you were working on', depth: 20, color: '#5A5C63' },
-]
-
-/** The note, with each field labelled from below. Callouts are pinned to the centre of their chip. */
-function NoteAnatomy({ m }) {
-  const wrap = useRef(null)
-  const chips = useRef([])
-  const [xs, setXs] = useState([51, 182])
-  const ref = useRef(null)
-  const on = useInView(ref, { once: true, margin: '0px 0px -25% 0px' })
-  useLayoutEffect(() => {
-    const measure = () => {
-      const base = wrap.current?.getBoundingClientRect().left ?? 0
-      setXs(chips.current.map((c) => (c ? c.getBoundingClientRect().left - base + c.offsetWidth / 2 : 0)))
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    if (wrap.current) ro.observe(wrap.current)
-    return () => ro.disconnect()
-  }, [])
-  return (
-    <div ref={ref} style={{ width: m ? '100%' : 440 }}>
-      <div ref={wrap}>
-        <Reveal y={16}>
-          <div style={{ background: '#17191d', boxShadow: '0 0 0 1px #26282e', borderRadius: 16, padding: m ? 18 : '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p style={{ fontSize: m ? 20 : 22, lineHeight: '28px', fontWeight: 300, letterSpacing: '-0.01em' }}>Call the dentist back</p>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <span ref={(el) => (chips.current[0] = el)} className="tag mono" style={{ color: AMBER, fontSize: 12 }}>10:14</span>
-              <span ref={(el) => (chips.current[1] = el)} className="tag">During: Proposal</span>
-            </div>
-          </div>
-        </Reveal>
-      </div>
-      {m ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 16 }}>
-          {CALLOUTS.map((c) => (
-            <span key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: 'var(--muted)' }}>
-              <i style={{ width: 12, height: 1, background: c.color }} />{c.label}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div style={{ position: 'relative', height: 84 }}>
-          {CALLOUTS.map((c, i) => (
-            <div key={c.label}>
-              <motion.div
-                style={{ position: 'absolute', left: xs[i], top: 0, width: 1, height: c.depth, background: c.color, originY: 0 }}
-                initial={{ scaleY: 0 }} animate={on ? { scaleY: 1 } : {}}
-                transition={{ duration: 0.4, ease: EASE_OUT, delay: 0.5 + i * 0.12 }}
-              />
-              <motion.span
-                style={{ position: 'absolute', left: xs[i], top: c.depth + 6, fontSize: 13, lineHeight: '18px', color: 'var(--muted)', whiteSpace: 'pre' }}
-                initial={{ opacity: 0, y: -4 }} animate={on ? { opacity: 1, y: 0 } : {}}
-                transition={{ duration: 0.4, ease: EASE_OUT, delay: 0.7 + i * 0.12 }}
-              >
-                {c.label}
-              </motion.span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function SkillList({ m, skill, setSkill }) {
   return (
@@ -632,12 +489,12 @@ function Toolkit({ m }) {
   const [skill, setSkill] = useState(null)
   const h2 = (
     <Reveal as="h2" className="display" style={{ fontSize: m ? 36 : 48, lineHeight: m ? '40px' : '52px', letterSpacing: '-0.035em' }}>
-      The context.<br /><span className="sky">And the tools.</span>
+      Set up by your agent.<br /><span className="sky">Around how you work.</span>
     </Reveal>
   )
   const intro = (
     <Reveal as="p" delay={0.1} y={8} className="body" style={{ maxWidth: 420 }}>
-      pmdr comes with agent skills. Your agent sets them up around how you work.
+      pmdr comes with agent skills. Ask once, and it picks the ones that fit your day.
     </Reveal>
   )
   const list = <SkillList m={m} skill={skill} setSkill={setSkill} />
