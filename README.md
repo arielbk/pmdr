@@ -15,7 +15,7 @@ pmdr never sorts your notes, reminds you about them, or asks you to file them. T
 ## How it works
 
 1. **Pick one thing.** Start a session from the menubar, a hotkey or `pmdr start`. 25 quiet minutes on just that, then a short break.
-2. **Get it out of your head.** Something comes up. <kbd>⌃⌥⌘N</kbd>, type, <kbd>Return</kbd>. No fields, no tags, no prompts. The panel closes and you're back in focus.
+2. **Get it out of your head.** Something comes up. <kbd>⌥⇧Space</kbd>, type, <kbd>Return</kbd>. No fields, no tags, no prompts. The panel closes and you're back in focus.
 3. **Hand it to your agent.** Your agent reads the day with `pmdr log --json`. pmdr collects; what happens to the notes is up to whatever you plug in.
 
 Terminal and menubar share one session, so you can start it in a shell, pause it with a hotkey, and glance at it in the menubar.
@@ -91,9 +91,9 @@ The app lives in the menubar only, with no Dock icon. The menubar shows a ring t
 
 | Shortcut | Does                                                         |
 | -------- | ------------------------------------------------------------ |
-| ⌃⌥⌘N     | Open or close the capture panel                              |
-| ⌥⌘↩      | Start, pause or resume (opens the popover to pick a project) |
-| ⌃⌥⌘P     | Show or hide the floating timer                              |
+| ⌥⇧Space  | Open or close the capture panel                              |
+| ⌥⇧↩      | Start, pause or resume (opens the popover to pick a project) |
+| ⌥⇧P      | Show or hide the floating timer                              |
 
 All three can be changed in Settings.
 

@@ -28,12 +28,12 @@ export function Ring({ size, r, stroke, frac, track = '#2a2c32', color = 'var(--
 /* The hero's faux desktop and its walkthrough live in walkthrough.jsx. */
 export { HeroScreen } from './walkthrough'
 
-/* ───────────────────────── Global capture: ⌃⌥⌘N (or /) anywhere ───────────────────────── */
+/* ───────────────────────── Global capture: ⌥⇧ Space (or /) anywhere ───────────────────────── */
 
-const isCaptureKey = (e) => e.code === 'KeyN' && e.ctrlKey && e.altKey && e.metaKey
-const isFloatingKey = (e) => e.code === 'KeyP' && e.ctrlKey && e.altKey && e.metaKey
+const isCaptureKey = (e) => e.code === 'Space' && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey
+const isFloatingKey = (e) => e.code === 'KeyP' && e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey
 
-/** The app's global hotkeys, scoped to the page: ⌃⌥⌘N captures, ⌃⌥⌘P toggles the floating timer. */
+/** The app's global hotkeys, scoped to the page: ⌥⇧ Space captures, ⌥⇧P toggles the floating timer. */
 export function CaptureOverlay() {
   const t = useTimer()
   const [value, setValue] = useState('')

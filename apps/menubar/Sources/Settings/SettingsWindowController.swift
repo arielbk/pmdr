@@ -8,21 +8,20 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     let model: SettingsModel
-    private let window: NSWindow
+    let window: NSWindow
 
     init(model: SettingsModel) {
         self.model = model
         let hosting = NSHostingController(rootView: SettingsView(model: model))
-        // The window follows the form's height (e.g. when the error row appears).
-        hosting.sizingOptions = [.preferredContentSize]
+        // One fixed size for every section, so the window never jumps.
+        hosting.sizingOptions = []
         window = NSWindow(contentViewController: hosting)
         super.init()
-        window.styleMask = [.titled, .closable]
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.title = "Settings"
-        // Bezel is dark-only: the title bar blends into the window's ground.
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.titlebarAppearsTransparent = true
+        window.applyBezelChrome()
         window.backgroundColor = SettingsPalette.groundNS
+        window.setContentSize(SettingsMetrics.windowSize)
         window.isReleasedWhenClosed = false
         window.delegate = self
     }

@@ -235,7 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
 
     /// Global hotkeys are torn down while a recorder is armed: Carbon eats its
     /// key combination before AppKit sees it, so the currently-bound shortcut
-    /// (⌥⌘↩ by default) would fire the timer instead of being recorded.
+    /// (⌥⇧↩ by default) would fire the timer instead of being recorded.
     private func setHotkeysSuspended(_ suspended: Bool) {
         if suspended {
             hotkeyManager?.unregisterAll()

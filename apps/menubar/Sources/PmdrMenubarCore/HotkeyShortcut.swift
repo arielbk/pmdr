@@ -103,6 +103,15 @@ public enum ShortcutSlot: CaseIterable, Sendable {
         case .captureNote: return "Capture note"
         }
     }
+
+    /// What pressing it does, shown under the title in Settings.
+    public var detail: String {
+        switch self {
+        case .timer: return "Start, pause or resume"
+        case .floatingTimer: return "Show or hide it"
+        case .captureNote: return "Open or close the capture panel"
+        }
+    }
 }
 
 public struct HotkeySettings: Codable, Equatable, Sendable {
@@ -116,21 +125,23 @@ public struct HotkeySettings: Codable, Equatable, Sendable {
         self.captureNote = captureNote
     }
 
+    /// One ⇧⌥ family. Not ⌥Space (Raycast's default), ⌃⌥ (Rectangle) or
+    /// ⇧⌘Space (1Password).
     public static let defaults = HotkeySettings(
         timer: HotkeyShortcut(
             keyCode: UInt32(kVK_Return),
-            modifiers: UInt32(optionKey | cmdKey),
+            modifiers: UInt32(shiftKey | optionKey),
             keyLabel: "↩"
         ),
         floatingTimer: HotkeyShortcut(
             keyCode: UInt32(kVK_ANSI_P),
-            modifiers: UInt32(controlKey | optionKey | cmdKey),
+            modifiers: UInt32(shiftKey | optionKey),
             keyLabel: "P"
         ),
         captureNote: HotkeyShortcut(
-            keyCode: UInt32(kVK_ANSI_N),
-            modifiers: UInt32(controlKey | optionKey | cmdKey),
-            keyLabel: "N"
+            keyCode: UInt32(kVK_Space),
+            modifiers: UInt32(shiftKey | optionKey),
+            keyLabel: "Space"
         )
     )
 
