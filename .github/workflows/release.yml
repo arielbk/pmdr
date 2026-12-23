@@ -3,8 +3,11 @@ name: release
 # Publishes a release when a version tag is pushed:
 #
 #   pnpm release:version X.Y.Z
-#   git commit -am "chore: release X.Y.Z" && git tag vX.Y.Z
-#   git push origin main vX.Y.Z
+#   git commit -am "chore: release X.Y.Z" && git push origin main
+#   pnpm release:ship
+#
+# `release:ship` runs on a Mac: it builds the menubar app, attaches it to a
+# draft GitHub release and pushes the tag. Everything here runs on Linux.
 #
 # npm auth is trusted publishing (OIDC): no npm token is stored anywhere, and
 # npm attaches provenance to the package on its own. The package's trusted
@@ -21,8 +24,7 @@ permissions:
   contents: read
 
 jobs:
-  # Cheap checks first, so a bad tag fails in seconds instead of after the
-  # macOS build.
+  # Cheap checks first, so a bad tag fails in seconds.
   check:
     runs-on: ubuntu-latest
     outputs:
@@ -53,17 +55,17 @@ jobs:
             exit 1
           fi
 
-  # The same build, verification and tests every push to main runs.
-  app:
+  # The same tests every push to main runs.
+  checks:
     needs: check
-    uses: ./.github/workflows/menubar-app.yml
+    uses: ./.github/workflows/checks.yml
 
   publish:
-    needs: [check, app]
+    needs: [check, checks]
     runs-on: ubuntu-latest
     environment: release
     permissions:
-      contents: write # create the GitHub release
+      contents: write # read and publish the draft GitHub release
       id-token: write # npm trusted publishing and provenance
     env:
       VERSION: ${{ needs.check.outputs.version }}
@@ -86,21 +88,20 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Download the app built for this commit
-        uses: actions/download-artifact@v4
-        with:
-          name: pmdr-app
-          path: ${{ runner.temp }}/pmdr-app
+      - name: Download the app from the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$GITHUB_REF_NAME" --pattern 'pmdr-app.*' --dir "$RUNNER_TEMP/pmdr-app"
 
       - name: Publish to npm
         run: pnpm release:pmdr -- --version "$VERSION" --app-artifact "$RUNNER_TEMP/pmdr-app"
 
-      - name: Create the GitHub release
+      # The app reaches people through npm. A zip downloaded from GitHub would be
+      # blocked by Gatekeeper, so it doesn't stay on the public release.
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists; leaving it as is."
-          else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag --latest
-          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          gh release delete-asset "$GITHUB_REF_NAME" pmdr-app.zip --yes
+          gh release delete-asset "$GITHUB_REF_NAME" pmdr-app.json --yes

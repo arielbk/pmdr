@@ -1,0 +1,43 @@
+name: checks
+
+# CLI tests, lint and type checks, on Linux. release.yml calls this before it
+# publishes.
+#
+# Nothing here needs a macOS runner, on purpose: GitHub often has none free. The
+# menubar app is built on the maintainer's Mac at release time instead, by
+# scripts/release-ship.sh, which also runs the tests that need macOS.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The app-install integration test skips itself here: it needs macOS and
+      # the built app zip.
+      - name: Test the CLI
+        run: pnpm --filter @pmdr/cli test
+
+      - name: Lint and typecheck
+        run: |
+          pnpm lint
+          pnpm check-types

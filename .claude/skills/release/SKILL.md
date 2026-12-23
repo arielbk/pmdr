@@ -7,10 +7,12 @@ metadata:
 
 # Release @pmdr/cli
 
-Cut a new release: stamp the version, commit, and push a `vX.Y.Z` tag.
-`.github/workflows/release.yml` does the rest — builds the app zip on macOS,
-publishes to npm via trusted publishing (with provenance), and creates the
-GitHub release. Publishing from a laptop is the fallback, not the default.
+Cut a new release: stamp the version, commit, and run `pnpm release:ship` on a
+Mac. That builds the menubar app here (GitHub's macOS runners are too often
+unavailable), attaches it to a draft GitHub release and pushes the `vX.Y.Z` tag.
+`.github/workflows/release.yml` does the rest on Linux — tests, publishes to npm
+via trusted publishing (with provenance), and publishes the GitHub release.
+Running `npm publish` from a laptop is the fallback, not the default.
 
 ## ⚠️ The one rule: a release is one version
 
@@ -39,25 +41,26 @@ with `--bump minor` leaves `package.json` at the bumped version — and a second
 `--version X.Y.Z` is idempotent: re-running it stamps the same value no matter
 the working-tree state.
 
-## Steps (default: tag-triggered CI)
+## Steps (default)
 
 1. **Pick the exact next version.** Check what is published
    (`npm view @pmdr/cli version`) and what changed since the last tag
    (`git log "$(git describe --tags --abbrev=0)"..HEAD --oneline`). Feature
    work → minor; fixes only → patch. Confirm the number with the user.
 
-2. **Stamp, commit, tag, push** from an up-to-date `main`:
+2. **Stamp, commit, push, ship** from an up-to-date, clean `main` on a Mac:
 
    ```sh
    pnpm release:version X.Y.Z
    git add apps/cli/package.json apps/menubar/project.yml
    git commit -m "chore: release X.Y.Z"
-   git tag vX.Y.Z
-   git push origin main && git push origin vX.Y.Z
+   git push origin main
+   pnpm release:ship
    ```
 
-   No local app build, no `npm login`, no 2FA code. The workflow refuses a
-   tag that doesn't match both manifests or isn't on `main`.
+   No `npm login`, no 2FA code. `release:ship` needs Xcode and XcodeGen, and is
+   safe to run again until it has pushed the tag. The workflow refuses a tag
+   that doesn't match both manifests or isn't on `main`.
 
 3. **Watch the run** until it finishes:
 
@@ -65,8 +68,8 @@ the working-tree state.
    gh run watch "$(gh run list --workflow release.yml -L 1 --json databaseId -q '.[0].databaseId')"
    ```
 
-4. **Rewrite the release notes.** The workflow creates the release with
-   GitHub's generated notes; replace them with notes grouped by theme
+4. **Rewrite the release notes.** The release starts with GitHub's
+   generated notes; replace them with notes grouped by theme
    (highlights, breaking/requirements, fixes, docs), not a commit dump:
 
    ```sh
@@ -80,8 +83,8 @@ the working-tree state.
 
 If a run fails after the tag is pushed, fix forward: npm versions are
 immutable, so once "Publish to npm" has succeeded never re-tag that number.
-If it failed before publishing, delete and re-push the tag
-(`git push --delete origin vX.Y.Z`, fix, re-tag, push).
+If it failed before publishing, delete the tag (`git push --delete origin
+vX.Y.Z`), fix, and run `pnpm release:ship` again.
 
 ## Manual fallback (only if CI is unavailable)
 
@@ -119,12 +122,10 @@ Needs `npm login` as `arielbk` and a 2FA code at publish time.
    `apps/menubar/project.yml`, and prints both paths. It is idempotent, so
    re-running it after a dry-run is safe.
 
-5. **Build the app zip from the stamped sources** (or download the CI one, as
-   long as CI built it from this same stamped commit):
+5. **Build the app zip from the stamped sources:**
 
    ```sh
    pnpm menubar:zip
-   # or: gh run download --name pmdr-app --dir apps/cli/bundled-app
    ```
 
    For a deliberate CLI-only release, skip this and pass `--allow-missing-app`

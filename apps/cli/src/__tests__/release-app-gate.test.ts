@@ -105,7 +105,6 @@ describe("assertBundledApp", () => {
     expect(message).toContain("Refusing to publish @pmdr/cli");
     expect(message).toContain("pmdr-app.zip");
     expect(message).toContain("pnpm menubar:zip");
-    expect(message).toContain("gh run download");
     expect(message).toContain("--allow-missing-app");
   });
 
@@ -272,7 +271,6 @@ describe("assertVersionsAgree", () => {
 
     expect(message).toMatch(/zip's 0\.1\.1 is the one that disagrees/);
     expect(message).toContain("pnpm menubar:zip");
-    expect(message).toContain("gh run download --name pmdr-app");
   });
 
   it("names the menubar sources when they were never stamped", () => {
@@ -391,7 +389,7 @@ describe("listTarballEntries", () => {
 });
 
 describe("stageBundledApp", () => {
-  it("copies a downloaded CI artifact into the package's bundled-app directory", () => {
+  it("copies a downloaded app into the package's bundled-app directory", () => {
     const repoRoot = makeRepo();
     const artifactDir = mkdtempSync(join(tmpdir(), "pmdr-artifact-"));
     writeFileSync(join(artifactDir, "pmdr-app.zip"), "PK-from-ci");
