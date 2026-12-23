@@ -14,12 +14,16 @@
 // For a first deploy, or if the live site is down, run `pnpm exec cf deploy` instead.
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const ORIGIN = 'https://pmdr.app'
 const OUT_DIR = new URL('../.cloudflare/output/v1/workers/default/assets/', import.meta.url)
 const INDEX = new URL('index.html', OUT_DIR)
 const ASSETS = new URL('assets/', OUT_DIR)
+
+// Node drops a connection attempt after 250 ms by default, which a slow link to Cloudflare misses.
+setDefaultAutoSelectFamilyAttemptTimeout(2_000)
 
 const ATTEMPTS = 3
 const TIMEOUT_MS = 10_000
@@ -46,8 +50,9 @@ function hasAssetType(name, type) {
 
 async function request(path, isExpectedType, method = 'GET') {
   const url = new URL(path, ORIGIN)
+  let res
   try {
-    const res = await fetch(url, {
+    res = await fetch(url, {
       method,
       redirect: 'error',
       headers: { connection: 'close' }, // a new connection each time can reach a different server
@@ -58,7 +63,9 @@ async function request(path, isExpectedType, method = 'GET') {
     if (!isExpectedType(type)) throw new Error(`unexpected content type "${type}"`)
     return Buffer.from(await res.arrayBuffer())
   } catch (error) {
-    throw new Error(`${url}: ${error.cause?.message || error.message}`, { cause: error })
+    const failure = new Error(`${url}: ${error.cause?.message || error.message}`, { cause: error })
+    failure.answered = res !== undefined
+    throw failure
   }
 }
 
@@ -98,12 +105,15 @@ async function waitUntilSteady(names) {
   while (good < GOOD_CHECKS) {
     if (Date.now() > deadline) throw new Error('the new files did not settle in time')
     await sleep(POLL_MS)
-    try {
-      await Promise.all(names.map(check))
-      good++
-    } catch (error) {
-      if (good > 0) console.log(`Starting the count again: ${error.message}`)
+    const results = await Promise.allSettled(names.map(check))
+    const errors = results.filter((r) => r.status === 'rejected').map((r) => r.reason)
+    // No answer says nothing about the files, so only a wrong answer restarts the count.
+    const wrong = errors.find((error) => error.answered)
+    if (wrong) {
+      if (good > 0) console.log(`Starting the count again: ${wrong.message}`)
       good = 0
+    } else if (errors.length === 0) {
+      good++
     }
   }
 }
