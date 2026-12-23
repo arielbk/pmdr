@@ -248,7 +248,16 @@ export function createWatcher(opts: {
     lastFile = file;
 
     const previous = current;
-    const next = file ? observe(file, now) : ({ kind: "idle", at: idleAt } as const);
+    const next: Phase = file ? observe(file, now) : { kind: "idle", at: idleAt };
+    // The clock stepped back past the end of a block whose break was already sent.
+    if (
+      previous?.kind === "break" &&
+      next.kind === "focus" &&
+      next.id === previous.id &&
+      next.endsAt === previous.at
+    ) {
+      return [];
+    }
     current = next;
 
     if (previous === null) return [toEvent(next)];
@@ -265,7 +274,13 @@ export function createWatcher(opts: {
     if (previous.kind === "focus") {
       const ownBreak = next.kind === "break" && next.id === previous.id;
       const missed = ownBreak ? null : missedBreak(previous, file);
-      if (missed) events.push(missed);
+      if (missed) {
+        events.push(missed);
+        // Slept through the break too: it lapsed after an hour, not when we looked.
+        if (next.kind === "idle") {
+          next.at = Math.min(next.at, missed.at + STALE_BREAK_THRESHOLD_MS);
+        }
+      }
     }
     events.push(toEvent(next));
     return events;
