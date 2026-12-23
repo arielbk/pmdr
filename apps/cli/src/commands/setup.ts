@@ -12,7 +12,7 @@ import type { SkillInstallState } from "../agent-skill.js";
 import { cliVersion } from "../version.js";
 
 export const NOT_A_TTY_MESSAGE =
-  "pmdr setup: onboarding needs an interactive terminal — install the menubar app with `pmdr app install`, launch it at login with `pmdr app login --enable`, and add the agent skill with `npx skills add arielbk/pmdr`.";
+  "pmdr setup: onboarding needs an interactive terminal — install the menubar app with `pmdr app install`, launch it at login with `pmdr app login --enable`, and add the agent skills with `npx skills add arielbk/pmdr`.";
 
 export const CANCELLED_MESSAGE =
   "Setup cancelled. Run `pmdr setup` when you're ready.";
@@ -177,8 +177,8 @@ async function setupApp(deps: SetupDeps): Promise<AppStep> {
 }
 
 /**
- * Offers the agent skill — the SKILL.md that teaches a coding agent to drive
- * this CLI non-interactively.
+ * Offers the agent skills — one that teaches a coding agent to drive this CLI
+ * non-interactively, and one that sets pmdr up around how someone works.
  *
  * Says nothing at all unless there is a decision to make. Someone who has it
  * already needs no confirmation, and someone with no agent on the machine has
@@ -195,11 +195,11 @@ async function setupSkill(
   if (state.install === "unavailable") return "unavailable";
 
   const answer = await deps.confirm(
-    `Install the pmdr agent skill, so coding agents can drive the timer? (${SKILL_ADD_HINT})`,
+    `Install the pmdr agent skills, so your agent can run the timer and work with your notes? (${SKILL_ADD_HINT})`,
   );
   if (answer === "cancelled") return "cancelled";
   if (answer === "no") {
-    deps.stdout(`Skipping the skill. \`${SKILL_ADD_HINT}\` adds it later.`);
+    deps.stdout(`Skipping the skills. \`${SKILL_ADD_HINT}\` adds them later.`);
     return "declined";
   }
 
@@ -228,18 +228,19 @@ export function summaryLines(result: {
     );
   }
   if (result.skill === "installed") {
-    // The skill is pinned to the commit it was fetched at, so upgrading the CLI
-    // leaves it describing an older one. Naming the resync here is the only
+    // The skills are pinned to the commit they were fetched at, so upgrading the
+    // CLI leaves them describing an older one. Naming the resync here is the only
     // place someone reliably sees it.
     lines.push(
       "",
-      `Agent skill installed — keep it in step with the CLI using \`${SKILL_UPDATE_HINT}\`.`,
+      'Agent skills installed. Next, tell your agent: "Set up pmdr for me."',
+      `After upgrading pmdr, update them with \`${SKILL_UPDATE_HINT}\`.`,
     );
   }
   if (result.skill === "failed") {
     lines.push(
       "",
-      `The agent skill did not install — retry with \`${SKILL_ADD_HINT}\`.`,
+      `The agent skills did not install — retry with \`${SKILL_ADD_HINT}\`.`,
     );
   }
   return lines;
@@ -247,7 +248,7 @@ export function summaryLines(result: {
 
 export default defineCommand({
   meta: {
-    description: "Set up pmdr: install the menubar app and agent skill",
+    description: "Set up pmdr: install the menubar app and agent skills",
   },
   async run() {
     if (process.stdin.isTTY !== true || process.stdout.isTTY !== true) {

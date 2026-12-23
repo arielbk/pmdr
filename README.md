@@ -27,7 +27,7 @@ npm install -g @pmdr/cli
 pmdr setup
 ```
 
-`pmdr setup` installs the macOS menubar app, offers to launch it at login, and adds the [agent skill](#for-agents) if you have a coding agent on the machine. Every setting has a sensible default, so setup has no questions about durations or goals.
+`pmdr setup` installs the macOS menubar app, offers to launch it at login, and adds the [agent skills](#for-agents) if you have a coding agent on the machine. Every setting has a sensible default, so setup has no questions about durations or goals.
 
 pmdr is free and MIT-licensed.
 
@@ -37,13 +37,21 @@ pmdr is free and MIT-licensed.
 
 pmdr is built to be driven by coding agents as much as by people. Every command is scriptable, the commands that report something take `--json`, and nothing waits on a TTY.
 
-This repo ships an [agent skill](skills/pmdr-cli/SKILL.md) that teaches Claude Code, and any other agent that reads `SKILL.md` files, to use it:
+This repo ships [agent skills](skills) for Claude Code, and any other agent that reads `SKILL.md` files:
 
 ```sh
 npx skills add arielbk/pmdr
 ```
 
-Then ask things like "start a pomodoro on the billing bug" or "what did I get done last week".
+- [`pmdr-cli`](skills/pmdr-cli/SKILL.md) teaches your agent to use pmdr.
+- [`set-up-pmdr`](skills/set-up-pmdr/SKILL.md) asks how you work, then adds and schedules the ones below that fit.
+- [`watch-my-notes`](skills/watch-my-notes/SKILL.md) gets what it can ready while you focus, and holds it until your break.
+- [`plan-my-day`](skills/plan-my-day/SKILL.md) turns your recent notes into a plan for today.
+- [`spot-my-patterns`](skills/spot-my-patterns/SKILL.md) reads weeks of notes and suggests what to change.
+
+`pmdr setup` installs the first two. Say "set up pmdr for me" and your agent takes it from there.
+
+You can also ask things like "start a pomodoro on the billing bug" or "what did I get done last week".
 
 The more useful part is what happens to your notes afterwards. A few things an agent can do with a day of them:
 

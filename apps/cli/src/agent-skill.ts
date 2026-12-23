@@ -3,10 +3,20 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-/** The skill's folder name in an agent's skills directory. */
+/** The command reference: teaches an agent to drive this CLI. */
 export const SKILL_NAME = "pmdr-cli";
 
-/** Where `skills add` fetches it from — this repo, at `skills/pmdr-cli/`. */
+/** Answers "set up pmdr for me": asks how someone works, then adds what fits. */
+export const SETUP_SKILL_NAME = "set-up-pmdr";
+
+/**
+ * What setup installs, by folder name in an agent's skills directory. Only the
+ * two that everything else hangs off: the rest of the repo's skills are for
+ * `set-up-pmdr` to add once it knows what someone wants.
+ */
+export const SETUP_SKILLS = [SKILL_NAME, SETUP_SKILL_NAME];
+
+/** Where `skills add` fetches it from — this repo, under `skills/`. */
 export const SKILL_SOURCE = "arielbk/pmdr";
 
 /**
@@ -16,19 +26,19 @@ export const SKILL_SOURCE = "arielbk/pmdr";
  */
 export const SKILL_ADD_HINT = `npx skills add ${SKILL_SOURCE}`;
 
-/** The command that re-syncs an already-installed skill. */
-export const SKILL_UPDATE_HINT = `npx skills update ${SKILL_NAME}`;
+/** The command that re-syncs the installed skills. */
+export const SKILL_UPDATE_HINT = `npx skills update ${SETUP_SKILLS.join(" ")}`;
 
 /**
  * The non-interactive form, for setup. `-g` because the skill documents the
- * globally installed `pmdr` rather than any one checkout; `-s` so that a repo
- * which later ships a second skill cannot widen what setup quietly installs.
+ * globally installed `pmdr` rather than any one checkout; `-s` with names,
+ * so that shipping another skill in the repo cannot widen what setup installs.
  * Both `-y`s are load-bearing and different — the first is npx's "don't ask
  * before fetching", the second is the installer's "don't ask about scope".
  * Miss either and the child blocks on a prompt hidden behind our own.
  */
 export function skillAddArgs(): string[] {
-  return ["-y", "skills", "add", SKILL_SOURCE, "-g", "-s", SKILL_NAME, "-y"];
+  return ["-y", "skills", "add", SKILL_SOURCE, "-g", "-s", ...SETUP_SKILLS, "-y"];
 }
 
 /**
@@ -45,7 +55,7 @@ export interface SkillInstallState {
 
 /** The three filesystem facts the decision needs, and nothing else. */
 export interface SkillProbeResult {
-  /** An already-installed `pmdr-cli`, wherever it was found. */
+  /** Where `pmdr-cli` is, but only once every skill setup installs is there. */
   installedPath: string | null;
   /** An agent directory exists, so there is somewhere to install to. */
   agentDirPresent: boolean;
@@ -87,8 +97,8 @@ export function agentDirs(home: string): string[] {
   return [join(home, ".claude"), join(home, ".codex"), join(home, ".agents")];
 }
 
-export function skillDirs(home: string): string[] {
-  return agentDirs(home).map((dir) => join(dir, "skills", SKILL_NAME));
+export function skillDirs(home: string, name: string = SKILL_NAME): string[] {
+  return agentDirs(home).map((dir) => join(dir, "skills", name));
 }
 
 /**
@@ -139,8 +149,15 @@ export function createAgentSkill(deps: AgentSkillDeps = {}): AgentSkill {
 
   return {
     state() {
+      // Someone who set up before `set-up-pmdr` shipped has only the first
+      // skill, so finding one is not enough: setup should offer them the other.
+      const found = SETUP_SKILLS.map((name) =>
+        skillDirs(home, name).find((dir) => exists(dir)),
+      );
       return deriveSkillState({
-        installedPath: skillDirs(home).find((dir) => exists(dir)) ?? null,
+        installedPath: found.every((dir) => dir !== undefined)
+          ? (found[0] ?? null)
+          : null,
         agentDirPresent: agentDirs(home).some((dir) => exists(dir)),
         npxPresent: onPath("npx", pathValue, exists),
       });

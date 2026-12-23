@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  SETUP_SKILLS,
+  SETUP_SKILL_NAME,
   SKILL_ADD_HINT,
   SKILL_NAME,
   SKILL_SOURCE,
@@ -86,6 +88,7 @@ describe("createAgentSkill state", () => {
       exists: fs(
         "/Users/x/.claude",
         `/Users/x/.claude/skills/${SKILL_NAME}`,
+        `/Users/x/.claude/skills/${SETUP_SKILL_NAME}`,
         "/usr/bin/npx",
       ),
     });
@@ -106,11 +109,26 @@ describe("createAgentSkill state", () => {
       exists: fs(
         "/Users/x/.agents",
         `/Users/x/.agents/skills/${SKILL_NAME}`,
+        `/Users/x/.agents/skills/${SETUP_SKILL_NAME}`,
         "/usr/bin/npx",
       ),
     });
 
     expect(skill.state()).toMatchObject({ install: "installed" });
+  });
+
+  it("offers the install again to someone who only has the older skill", () => {
+    const skill = createAgentSkill({
+      home: HOME,
+      path: PATH_WITH_NPX,
+      exists: fs(
+        "/Users/x/.agents",
+        `/Users/x/.agents/skills/${SKILL_NAME}`,
+        "/usr/bin/npx",
+      ),
+    });
+
+    expect(skill.state()).toMatchObject({ install: "installable" });
   });
 
   it("is installable with an agent directory but no skill yet", () => {
@@ -191,9 +209,12 @@ describe("createAgentSkill install", () => {
     const args = calls[0]!;
     expect(args).toEqual(skillAddArgs());
     expect(args).toContain(SKILL_SOURCE);
-    // Scoped by name, so a second skill added to this repo later cannot widen
+    // Scoped by name, so another skill added to this repo later cannot widen
     // what setup silently installs.
-    expect(args.slice(args.indexOf("-s"))).toContain(SKILL_NAME);
+    expect(args.slice(args.indexOf("-s") + 1, -1)).toEqual([
+      "pmdr-cli",
+      "set-up-pmdr",
+    ]);
     // Both prompts suppressed: npx's fetch confirmation and the installer's
     // scope question. Either one left in place hangs setup behind our prompt.
     expect(args.filter((a) => a === "-y")).toHaveLength(2);
@@ -204,7 +225,7 @@ describe("createAgentSkill install", () => {
 describe("the commands shown to humans", () => {
   it("point at this repo", () => {
     expect(SKILL_ADD_HINT).toBe(`npx skills add ${SKILL_SOURCE}`);
-    expect(SKILL_UPDATE_HINT).toBe(`npx skills update ${SKILL_NAME}`);
+    expect(SKILL_UPDATE_HINT).toBe(`npx skills update ${SETUP_SKILLS.join(" ")}`);
   });
 
   it("keep the add hint interactive, so a human picks their own agents", () => {

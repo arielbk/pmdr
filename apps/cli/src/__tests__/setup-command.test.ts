@@ -187,7 +187,7 @@ describe("pmdr setup", () => {
     expect(h.asked).toEqual([
       "Install the pmdr menubar app (0.3.0) and launch it?",
       "Launch the menubar app at login?",
-      "Install the pmdr agent skill, so coding agents can drive the timer? (npx skills add arielbk/pmdr)",
+      "Install the pmdr agent skills, so your agent can run the timer and work with your notes? (npx skills add arielbk/pmdr)",
     ]);
   });
 
@@ -311,6 +311,8 @@ describe("the agent skill step", () => {
     expect(result).toMatchObject({ skill: "installed" });
     expect(h.skillInstalls).toBe(1);
     expect(h.asked.some((q) => q.includes("agent skill"))).toBe(true);
+    // The skill only helps someone who knows what to say to it.
+    expect(h.out.join("\n")).toContain("Set up pmdr for me");
   });
 
   it("says nothing at all when there is no agent on the machine", async () => {
