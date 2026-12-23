@@ -116,7 +116,8 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 
 /* Spine */
 .spine { position: relative; width: 24px; }
-.spine-line { position: absolute; left: 11px; width: 2px; top: 0; bottom: 0; overflow: hidden; }
+/* 1px into the next segment, so a fractional height can't leave a hairline gap at the join. */
+.spine-line { position: absolute; left: 11px; width: 2px; top: 0; bottom: -1px; overflow: hidden; }
 .spine-reveal, .spine-fill { position: absolute; inset: 0; will-change: transform; }
 .spine-reveal { overflow: hidden; }
 /* Filled up to the reading line, 62% down the screen (LINE in thread.jsx). The insets shrink the
@@ -126,6 +127,8 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
   .spine-reveal { animation: spine-reveal linear both; animation-timeline: --spine; }
   .spine-fill { animation: spine-fill linear both; animation-timeline: --spine; }
 }
+.spine-reveal.empty { visibility: hidden; }
+.spine-reveal.full, .spine-reveal.full .spine-fill { animation: none; }
 @keyframes spine-reveal { from { transform: translateY(-100%); } to { transform: translateY(0%); } }
 @keyframes spine-fill { from { transform: translateY(100%); } to { transform: translateY(0%); } }
 .node { position: absolute; border-radius: 999px; display: grid; place-items: center; }

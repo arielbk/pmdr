@@ -32,15 +32,20 @@ const CSS_SCROLL = CSS.supports('animation-timeline: view()')
  *
  * The fill is uncovered, not stretched, so gradient fills keep their shape: a clipping box slides
  * down as the fill inside slides up by the same amount. Only transforms move, so nothing repaints.
+ *
+ * iOS Safari can leave a CSS scroll animation at a stale position after the page scrolls back out of
+ * its range, so a segment that is wholly empty or full (`rest`) is pinned there instead.
  */
 export function Spine({ nodes = [], fill, track = '#25282e', bg = 'var(--ink)', length, fadeTop, onLit }) {
   const ref = useRef(null)
   const [lit, setLit] = useState(() => nodes.map(() => false))
+  const [rest, setRest] = useState('empty')
   const { scrollYProgress } = useScroll({ target: ref, offset: [`start ${LINE}`, `end ${LINE}`] })
   const down = useTransform(scrollYProgress, (v) => `translateY(${(v - 1) * 100}%)`)
   const up = useTransform(scrollYProgress, (v) => `translateY(${(1 - v) * 100}%)`)
 
   useMotionValueEvent(scrollYProgress, 'change', (v) => {
+    setRest(v <= 0 ? 'empty' : v >= 1 ? 'full' : null)
     const h = ref.current?.offsetHeight ?? 0
     const next = nodes.map((n) => v * h >= n.top + n.size / 2 - 2)
     if (next.some((x, i) => x !== lit[i])) {
@@ -55,7 +60,7 @@ export function Spine({ nodes = [], fill, track = '#25282e', bg = 'var(--ink)', 
     <div ref={ref} className="spine" style={{ height: length, alignSelf: length ? 'start' : 'stretch' }}>
       {/* The fade sits on the line alone, so it never touches the nodes. */}
       <div className="spine-line" style={{ background: track, ...mask }}>
-        <motion.div className="spine-reveal" style={CSS_SCROLL ? undefined : { transform: down }}>
+        <motion.div className={`spine-reveal ${rest ?? ''}`} style={CSS_SCROLL ? undefined : { transform: down }}>
           <motion.div className="spine-fill" style={{ background: fill, ...(CSS_SCROLL ? null : { transform: up }) }} />
         </motion.div>
       </div>
