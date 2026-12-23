@@ -37,7 +37,11 @@ describe("pmdr watch", () => {
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
-    child.stdout!.on("data", (chunk) => (out += chunk));
+    const arrivedAt: number[] = []; // one per line
+    child.stdout!.on("data", (chunk) => {
+      out += chunk;
+      while (arrivedAt.length < lines().length) arrivedAt.push(Date.now());
+    });
     const exited = new Promise<number | null>((resolve) => child!.on("exit", resolve));
     const lines = () => out.split("\n").filter(Boolean);
     const waitForLines = async (count: number) => {
@@ -47,22 +51,23 @@ describe("pmdr watch", () => {
       }
       return lines();
     };
-    return { child, exited, waitForLines };
+    return { child, exited, waitForLines, arrivedAt };
   }
 
   it("streams five quick notes and the break as JSON lines, then exits 0 on Ctrl+C", async () => {
-    run("start", "--duration", "4s", "--project", "Work");
     const w = watch("--json");
     await w.waitForLines(1);
+    // Before the timer, so a slow machine can't still be adding notes when it ends.
     for (let i = 1; i <= 5; i++) run("note", `note ${i}`);
+    run("start", "--duration", "3s", "--project", "Work");
 
-    const events = (await w.waitForLines(7)).map((l) => JSON.parse(l));
+    const events = (await w.waitForLines(8)).map((l) => JSON.parse(l));
 
     expect(events.filter((e) => e.type === "note").map((e) => e.text)).toEqual([
       "note 1", "note 2", "note 3", "note 4", "note 5",
     ]);
-    const lateBy = Date.now() - events.find((e) => e.type === "break").at;
-    expect(lateBy).toBeLessThan(2_000);
+    expect(events.slice(-2).map((e) => e.type)).toEqual(["focus", "break"]);
+    expect(w.arrivedAt[7]! - events[7].at).toBeLessThan(2_000);
     // The watcher noticed by itself, and left logging it to the CLI.
     expect(existsSync(join(home, ".local/state/pmdr/completions.jsonl"))).toBe(false);
 
