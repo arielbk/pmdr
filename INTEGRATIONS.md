@@ -1,9 +1,13 @@
 # Integrating with pmdr
 
-`pmdr status --json` is the whole integration surface. There is no daemon, no
-socket, and no event system — a status bar, prompt, or widget polls the command
-(or watches the state file) and renders from the payload. Everything an
-integration needs to draw a drift-free countdown is in it.
+There are two ways in, and neither needs a daemon or a socket:
+
+- **`pmdr status --json`** says what the timer is doing now. A status bar,
+  prompt, or widget polls it (or watches the state file) and renders from the
+  payload. Everything needed to draw a drift-free countdown is in it.
+- **`pmdr watch --json`** prints a line when something happens: a note, the end
+  of a focus block, the start of the next. Use it to react rather than to
+  display. See [Following along](#following-along).
 
 ## Coding agents
 
@@ -17,13 +21,13 @@ npx skills add arielbk/pmdr
 ```
 
 `pmdr-cli` documents the non-interactive contract an agent needs and would
-otherwise get wrong: `--json` on every read command, `--project NAME --no-interactive` on
-`start`, the inclusive date semantics of `pmdr log`, and how to back-date a
-session someone started before they thought to time it.
+otherwise get wrong: `--json` on every read command, `--project NAME --detach` on
+`start`, the inclusive date semantics of `pmdr log`, the `pmdr watch` stream, and
+how to back-date a session someone started before they thought to time it.
 
 `pmdr setup` offers to install it for you, along with
-[`set-up-pmdr`](skills/set-up-pmdr/SKILL.md), but only when there is already an
-agent directory on the machine to install them into.
+[`set-up-pmdr`](skills/set-up-pmdr/SKILL.md), when it finds Claude Code, Codex or
+a `~/.agents` directory. For any other agent it prints the command above.
 
 **Keep them in step with the CLI.** The skills are pinned to the commit they were
 fetched from, so upgrading `@pmdr/cli` does not update them — and a stale
@@ -210,13 +214,57 @@ done
 
 That gets you push semantics with no daemon on either side.
 
+## Following along
+
+`pmdr watch --json` runs until you stop it and prints one JSON object per line:
+
+```json
+{"type":"focus","at":1797811200000,"project":"Proposal"}
+{"type":"note","at":1797812112459,"text":"Call the dentist back","project":"Proposal","phase":"focus"}
+{"type":"break","at":1797812700000,"project":"Proposal"}
+{"type":"idle","at":1797813050000}
+```
+
+| `type`  | Sent when                                                                  | Other fields               |
+| ------- | -------------------------------------------------------------------------- | -------------------------- |
+| `note`  | A note is saved                                                            | `text`, `project`, `phase` |
+| `focus` | A focus block starts                                                       | `project`                  |
+| `break` | A focus block runs out, even if the break timer is never started           | `project`                  |
+| `idle`  | Focus is stopped early, or a break ends, is stopped, or waits over an hour | none                       |
+
+- `at` is epoch ms for when it happened, which can be earlier than when the line
+  is printed (after the computer wakes, for example). Lines normally arrive
+  within a second.
+- Every field listed for a type is always there. On a note, `project` and
+  `phase` are `""` when no timer was running; on a `focus` or `break`, a session
+  without a project says `"(unassigned)"`. Ignore types and fields you don't
+  know, since more may be added.
+- **The first timer line is the current state**, so you know where you are
+  joining: a `focus`, `break` or `idle` dated from when it began (`idle` is dated
+  from when you started watching). Lines after it are changes.
+- Each focus block that runs out gets one `break`. Starting the break timer does
+  not send another. Pausing and resuming send nothing: a paused focus block is
+  still a focus block.
+- `--since <time>` first replays the notes saved after that time, then prints the
+  current state and carries on live. Pass the `at` of the last note you handled
+  and a restart misses none. It takes epoch ms, `YYYY-MM-DD`, or
+  `YYYY-MM-DDTHH:MM`, local unless it has an offset. Only notes are replayed.
+- A bad `--since` exits 1 with the reason on stderr and nothing on stdout. Ctrl+C
+  exits 0. If the reader goes away, `watch` exits 0 the next time it has a line
+  to print.
+
+Without `--json` the lines are for reading, and their format may change.
+
+`watch` only reads. It never advances the timer or logs a session, so it is safe
+to run as many as you like alongside the menubar app.
+
 ## No daemon, deliberately
 
 pmdr will not grow a background process, a socket, an event bus, or exec hooks
-to serve integrations. The state file plus a command that reads it is enough:
-`endsAt` makes the countdown predictable without a push channel, and watching
-one file covers the transitions that aren't. A daemon would add a lifecycle to
+to serve integrations. The files plus commands that read them are enough:
+`endsAt` makes the countdown predictable without a push channel, and
+`pmdr watch` covers the moments that aren't. `watch` is an ordinary command that
+lives as long as whatever started it, and nothing depends on it running. A daemon would add a lifecycle to
 supervise, a second source of truth to keep in sync, and a failure mode where
 your status bar is stale because something crashed hours ago. This is settled —
-integrations should build on the pull contract above rather than ask for a push
-one.
+integrations should build on the two commands above.

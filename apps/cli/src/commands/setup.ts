@@ -5,14 +5,14 @@ import { createFirstRunPromptStore } from "../first-run-prompt.js";
 import type { AppInstallState } from "../app-status.js";
 import {
   SKILL_ADD_HINT,
+  SKILL_ADD_SCRIPT_HINT,
   SKILL_UPDATE_HINT,
   createAgentSkill,
 } from "../agent-skill.js";
-import type { SkillInstallState } from "../agent-skill.js";
+import type { SkillInstallResult, SkillInstallState } from "../agent-skill.js";
 import { cliVersion } from "../version.js";
 
-export const NOT_A_TTY_MESSAGE =
-  "pmdr setup: onboarding needs an interactive terminal — install the menubar app with `pmdr app install`, launch it at login with `pmdr app login --enable`, and add the agent skills with `npx skills add arielbk/pmdr`.";
+export const NOT_A_TTY_MESSAGE = `pmdr setup: onboarding needs an interactive terminal — install the menubar app with \`pmdr app install\`, launch it at login with \`pmdr app login --enable\`, and add the agent skills with \`${SKILL_ADD_SCRIPT_HINT}\`.`;
 
 export const CANCELLED_MESSAGE =
   "Setup cancelled. Run `pmdr setup` when you're ready.";
@@ -27,12 +27,13 @@ export type AppStepOutcome =
   | "unavailable"
   | "failed";
 
-/** The same, for the agent skill. `unavailable` is silent — see `setupSkill`. */
+/** The same, for the agent skill. `needs-git` is a failure with a known fix. */
 export type SkillStepOutcome =
   | "installed"
   | "already-installed"
   | "declined"
   | "unavailable"
+  | "needs-git"
   | "failed";
 
 export interface SetupDeps {
@@ -54,7 +55,7 @@ export interface SetupDeps {
   /** Whether the agent skill is installed, installable, or not a thing here. */
   skillState(): SkillInstallState;
   /** Runs the installer with its own output going to the terminal. */
-  installSkill(): { ok: boolean };
+  installSkill(): SkillInstallResult;
   recordMarker(): void;
   stdout(line: string): void;
   stderr(line: string): void;
@@ -100,6 +101,7 @@ export async function runSetup(deps: SetupDeps): Promise<SetupResult> {
   deps.recordMarker();
 
   for (const line of summaryLines({
+    platform: deps.platform,
     app: app.outcome,
     loginItem: app.loginItem,
     skill,
@@ -180,12 +182,10 @@ async function setupApp(deps: SetupDeps): Promise<AppStep> {
  * Offers the agent skills — one that teaches a coding agent to drive this CLI
  * non-interactively, and one that sets pmdr up around how someone works.
  *
- * Says nothing at all unless there is a decision to make. Someone who has it
- * already needs no confirmation, and someone with no agent on the machine has
- * never heard of agent skills and should not be told why they cannot have one:
- * on the way to a first pomodoro that is pure noise. This is the same rule the
- * app step follows, and it is what keeps setup's prompts to things this machine
- * can actually use.
+ * Asks only when there is a decision to make: someone who has the skills already
+ * needs no confirmation. With no agent found there is no question either, just
+ * one line with the command, because `agentDirs` knows only a few agents and
+ * skipping in silence would leave users of any other one with no way to know.
  */
 async function setupSkill(
   deps: SetupDeps,
@@ -193,6 +193,12 @@ async function setupSkill(
   const state = deps.skillState();
   if (state.install === "installed") return "already-installed";
   if (state.install === "unavailable") return "unavailable";
+  if (state.install === "no-agent") {
+    deps.stdout(
+      `Using a coding agent? \`${SKILL_ADD_HINT}\` adds the pmdr skills to it.`,
+    );
+    return "unavailable";
+  }
 
   const answer = await deps.confirm(
     `Install the pmdr agent skills, so your agent can run the timer and work with your notes? (${SKILL_ADD_HINT})`,
@@ -203,11 +209,14 @@ async function setupSkill(
     return "declined";
   }
 
-  return deps.installSkill().ok ? "installed" : "failed";
+  const result = deps.installSkill();
+  if (result.ok) return "installed";
+  return result.gitMissing ? "needs-git" : "failed";
 }
 
 /** The closing summary: the handful of commands worth knowing on day one. */
 export function summaryLines(result: {
+  platform: string;
   app: AppStepOutcome;
   loginItem: boolean;
   skill: SkillStepOutcome;
@@ -215,11 +224,12 @@ export function summaryLines(result: {
   const lines = [
     "",
     "Set up. From here:",
-    "  pmdr           start a pomodoro",
-    "  pmdr status    where the current session is at",
-    "  pmdr today     what you got done today",
-    "  pmdr project   attribute sessions to a project",
-    "  pmdr config    durations, daily goal, sounds",
+    "  pmdr              start a pomodoro",
+    '  pmdr note "..."   keep a thought for later',
+    "  pmdr status       where the current session is at",
+    "  pmdr today        what you got done today",
+    "  pmdr project      attribute sessions to a project",
+    "  pmdr config       durations, daily goal, sounds",
   ];
   if (result.app === "failed") {
     lines.push(
@@ -227,7 +237,7 @@ export function summaryLines(result: {
       "The menubar app did not install — retry with `pmdr app install`.",
     );
   }
-  if (result.skill === "installed") {
+  if (result.skill === "installed" || result.skill === "already-installed") {
     // The skills are pinned to the commit they were fetched at, so upgrading the
     // CLI leaves them describing an older one. Naming the resync here is the only
     // place someone reliably sees it.
@@ -235,6 +245,16 @@ export function summaryLines(result: {
       "",
       'Agent skills installed. Next, tell your agent: "Set up pmdr for me."',
       `After upgrading pmdr, update them with \`${SKILL_UPDATE_HINT}\`.`,
+    );
+  }
+  if (result.skill === "needs-git") {
+    const installGit =
+      result.platform === "darwin"
+        ? "Install it with `xcode-select --install`"
+        : "Install git";
+    lines.push(
+      "",
+      `The agent skills need git. ${installGit}, then run \`${SKILL_ADD_HINT}\`.`,
     );
   }
   if (result.skill === "failed") {

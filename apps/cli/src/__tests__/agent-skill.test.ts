@@ -3,6 +3,7 @@ import {
   SETUP_SKILLS,
   SETUP_SKILL_NAME,
   SKILL_ADD_HINT,
+  SKILL_ADD_SCRIPT_HINT,
   SKILL_NAME,
   SKILL_SOURCE,
   SKILL_UPDATE_HINT,
@@ -45,14 +46,14 @@ describe("deriveSkillState", () => {
     ).toMatchObject({ install: "installable", reason: null });
   });
 
-  it("is unavailable, with a reason, when no agent directory exists", () => {
+  it("says no agent was found, with a reason, when no agent directory exists", () => {
     const state = deriveSkillState({
       installedPath: null,
       agentDirPresent: false,
       npxPresent: true,
     });
 
-    expect(state.install).toBe("unavailable");
+    expect(state.install).toBe("no-agent");
     expect(state.reason).toContain("agent skills directory");
   });
 
@@ -154,14 +155,14 @@ describe("createAgentSkill state", () => {
     expect(skill.state()).toMatchObject({ install: "installable" });
   });
 
-  it("is unavailable on a machine with no agent directory at all", () => {
+  it("finds no agent on a machine with no agent directory at all", () => {
     const skill = createAgentSkill({
       home: HOME,
       path: PATH_WITH_NPX,
       exists: fs("/usr/bin/npx"),
     });
 
-    expect(skill.state()).toMatchObject({ install: "unavailable" });
+    expect(skill.state()).toMatchObject({ install: "no-agent" });
   });
 
   it("does not spawn anything to decide whether npx is there", () => {
@@ -191,9 +192,27 @@ describe("createAgentSkill install", () => {
   });
 
   it("reports failure on a non-zero exit rather than throwing", () => {
-    const skill = createAgentSkill({ runNpx: () => 1 });
+    const skill = createAgentSkill({ runNpx: () => 1, gitWorks: () => true });
 
-    expect(skill.install()).toEqual({ ok: false });
+    expect(skill.install()).toEqual({ ok: false, gitMissing: false });
+  });
+
+  it("says when git is what the installer was missing", () => {
+    const skill = createAgentSkill({ runNpx: () => 1, gitWorks: () => false });
+
+    expect(skill.install()).toEqual({ ok: false, gitMissing: true });
+  });
+
+  it("does not look for git when the install worked", () => {
+    // On a Mac without developer tools, running `git` opens a system dialog.
+    const skill = createAgentSkill({
+      runNpx: () => 0,
+      gitWorks: () => {
+        throw new Error("a working install must not check for git");
+      },
+    });
+
+    expect(skill.install()).toEqual({ ok: true });
   });
 
   it("runs the installer non-interactively, scoped to this one skill", () => {
@@ -231,5 +250,11 @@ describe("the commands shown to humans", () => {
   it("keep the add hint interactive, so a human picks their own agents", () => {
     expect(SKILL_ADD_HINT).not.toContain("-y");
     expect(SKILL_ADD_HINT).not.toContain("-g");
+  });
+
+  it("offer a form that runs without a terminal", () => {
+    expect(SKILL_ADD_SCRIPT_HINT).toBe(
+      "npx -y skills add arielbk/pmdr -g -s pmdr-cli set-up-pmdr -y",
+    );
   });
 });

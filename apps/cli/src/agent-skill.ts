@@ -26,6 +26,9 @@ export const SKILL_SOURCE = "arielbk/pmdr";
  */
 export const SKILL_ADD_HINT = `npx skills add ${SKILL_SOURCE}`;
 
+/** The same install with nothing to answer, for where there is no terminal. */
+export const SKILL_ADD_SCRIPT_HINT = `npx ${skillAddArgs().join(" ")}`;
+
 /** The command that re-syncs the installed skills. */
 export const SKILL_UPDATE_HINT = `npx skills update ${SETUP_SKILLS.join(" ")}`;
 
@@ -42,14 +45,14 @@ export function skillAddArgs(): string[] {
 }
 
 /**
- * Where the skill stands on this machine. `unavailable` is not a failure — it
- * is the common case of someone who does not use coding agents at all, and it
- * is the reason setup can stay quiet rather than explaining itself.
+ * Where the skill stands on this machine. Neither `no-agent` nor `unavailable`
+ * is a failure. `no-agent` is the common case of someone who does not use
+ * coding agents, or uses one whose directory `agentDirs` does not know.
  */
 export interface SkillInstallState {
-  install: "installed" | "installable" | "unavailable";
+  install: "installed" | "installable" | "no-agent" | "unavailable";
   installedPath: string | null;
-  /** Why nothing can be offered. Human-readable, and only set when unavailable. */
+  /** Why nothing can be offered. Human-readable, and null when it can be. */
   reason: string | null;
 }
 
@@ -73,7 +76,7 @@ export function deriveSkillState(probe: SkillProbeResult): SkillInstallState {
   }
   if (!probe.agentDirPresent) {
     return {
-      install: "unavailable",
+      install: "no-agent",
       installedPath: null,
       reason: "no agent skills directory on this machine",
     };
@@ -124,8 +127,13 @@ export interface AgentSkill {
    * is captured: this reaches the network and takes a few seconds, and a silent
    * stall is worse than borrowing the installer's own progress reporting.
    */
-  install(): { ok: boolean };
+  install(): SkillInstallResult;
 }
+
+export type SkillInstallResult =
+  | { ok: true }
+  /** `gitMissing`: retrying will fail the same way until git is installed. */
+  | { ok: false; gitMissing: boolean };
 
 export interface AgentSkillDeps {
   home?: string;
@@ -133,6 +141,8 @@ export interface AgentSkillDeps {
   exists?: (path: string) => boolean;
   /** Run `npx` with `args`, inheriting stdio. Returns its exit code. */
   runNpx?: (args: string[]) => number;
+  /** Whether git, which the installer clones with, can actually be run. */
+  gitWorks?: () => boolean;
 }
 
 function runNpxInherited(args: string[]): number {
@@ -141,11 +151,20 @@ function runNpxInherited(args: string[]): number {
   return result.status ?? 1;
 }
 
+/**
+ * Runs git rather than looking for it: a Mac without developer tools still has
+ * a `/usr/bin/git`, which does nothing but offer to install them.
+ */
+function gitRuns(): boolean {
+  return spawnSync("git", ["--version"], { stdio: "ignore" }).status === 0;
+}
+
 export function createAgentSkill(deps: AgentSkillDeps = {}): AgentSkill {
   const home = deps.home ?? homedir();
   const exists = deps.exists ?? existsSync;
   const pathValue = deps.path ?? process.env.PATH ?? "";
   const runNpx = deps.runNpx ?? runNpxInherited;
+  const gitWorks = deps.gitWorks ?? gitRuns;
 
   return {
     state() {
@@ -164,7 +183,8 @@ export function createAgentSkill(deps: AgentSkillDeps = {}): AgentSkill {
     },
 
     install() {
-      return { ok: runNpx(skillAddArgs()) === 0 };
+      if (runNpx(skillAddArgs()) === 0) return { ok: true };
+      return { ok: false, gitMissing: !gitWorks() };
     },
   };
 }

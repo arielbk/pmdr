@@ -449,16 +449,28 @@ function Doc({ w, beat, phone }) {
   )
 }
 
+/**
+ * A line writing on. The full-width bar slides in from behind its own left edge, so nothing is laid
+ * out per frame and its round end stays round; the caret slides along just ahead of it.
+ */
 function DocLine({ li, width, w, caret }) {
-  const pct = useTransform(w.time, (t) => {
-    if (t < PARA.from) return `${width}%` // hidden then; full, so the loop's end fades out whole
+  const written = (t) => {
+    if (t < PARA.from) return 1 // hidden then; full, so the loop's end fades out whole
     const [a, b] = PARA.spans[li]
-    return `${width * Math.min(1, Math.max(0, (t - a) / (b - a)))}%`
-  })
+    return Math.min(1, Math.max(0, (t - a) / (b - a)))
+  }
+  const bar = useTransform(w.time, (t) => `translateX(${(written(t) - 1) * 100}%)`)
+  const tip = useTransform(w.time, (t) => `translateX(${written(t) * 100}%)`)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', height: 9 }}>
-      <motion.div style={{ width: pct, height: 9, borderRadius: 5, background: '#2a2c32', flexShrink: 0 }} />
-      {caret && <span style={{ width: 1.5, height: 16, marginLeft: 3, borderRadius: 1, background: AMBER, flexShrink: 0 }} />}
+    <div style={{ position: 'relative', width: `${width}%`, height: 9 }}>
+      <div style={{ height: 9, borderRadius: 5, overflow: 'hidden' }}>
+        <motion.div style={{ height: 9, borderRadius: 5, background: '#2a2c32', transform: bar, willChange: 'transform' }} />
+      </div>
+      {caret && (
+        <motion.div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', transform: tip, willChange: 'transform' }}>
+          <span style={{ width: 1.5, height: 16, marginLeft: 3, borderRadius: 1, background: AMBER, flexShrink: 0 }} />
+        </motion.div>
+      )}
     </div>
   )
 }

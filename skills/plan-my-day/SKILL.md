@@ -43,4 +43,4 @@ Later this week: book flights (noted Tue), ask Ana about the budget
 Dropped: "look into that font" — say if you want it back
 ```
 
-Don't start timers unless the user asks. If they do, use `pmdr start --project "<name>" --no-interactive --detach`.
+Don't start timers unless the user asks. If they do, use `pmdr start --project "<name>" --detach`.

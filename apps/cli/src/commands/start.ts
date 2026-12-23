@@ -324,6 +324,10 @@ export default defineCommand({
       type: "string",
       description: "Project to attribute this pomodoro to",
     },
+    /**
+     * Declared for `--help`. citty parses `--no-project` as a negation of
+     * `--project`, so what actually arrives is `project: false`.
+     */
     "no-project": {
       type: "boolean",
       description: "Force unassigned, bypassing the last-used-project fallback",
@@ -341,10 +345,11 @@ export default defineCommand({
     },
   },
   async run({ args }) {
+    const project = args.project as string | false | undefined;
     await runStart({
       duration: args.duration as string | undefined,
-      project: args.project as string | undefined,
-      "no-project": args["no-project"] as boolean,
+      project: project || undefined,
+      "no-project": project === false || args["no-project"] === true,
       force: args.force as boolean,
       detach: args.detach as boolean,
     });

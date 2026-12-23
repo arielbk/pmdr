@@ -31,7 +31,7 @@ pmdr setup
 
 pmdr is free and MIT-licensed.
 
-**Requirements:** Node 18+. The menubar app needs macOS 14 or later.
+**Requirements:** Node 20.12+. The menubar app needs macOS 14 or later. Installing the agent skills needs git (on macOS, `xcode-select --install`), and the installer asks for Node 22.20+.
 
 ## For agents
 
@@ -70,9 +70,9 @@ Each note in `pmdr log --json` carries what an agent needs to make sense of it:
 Two ways to plug in:
 
 - **End of day.** `pmdr log --json --from 2026-12-19` returns every session and note in the range (inclusive, `YYYY-MM-DD`).
-- **As it happens.** Notes are appended to `~/.local/state/pmdr/notes.jsonl`, so a background agent can tail the file and pick each one up as it lands.
+- **As it happens.** `pmdr watch --json` prints a line for each note as it lands, and one when your break begins, so a background agent can get things ready while you focus and hand them over when you stop.
 
-The skill is pinned to the commit it was fetched from, so run `npx skills update pmdr-cli` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
+The skills are pinned to the commit they were fetched from, so run `npx skills update pmdr-cli set-up-pmdr` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
 
 ## The menubar app
 
@@ -116,6 +116,7 @@ pmdr today          # today's sessions
 pmdr log            # sessions and notes over a date range (--from/--to, inclusive)
 pmdr project ...    # add, rename, colour and archive projects
 pmdr config ...     # durations, daily goal, sounds
+pmdr watch          # stream notes and breaks as they happen (--json, --since)
 pmdr serve          # serve a read-only status page on your local network
 pmdr app ...        # install, update or remove the menubar app
 ```
@@ -132,19 +133,19 @@ Bare `pmdr` does the most useful of three things:
 
 "Set up" means any of a completed `pmdr setup`, a `config.json`, a project, or a session you have run before, so an upgrade never drops an existing install back into onboarding.
 
-Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start the session, print one line pointing at `pmdr status --json`, and exit instead of holding the pipe open. `pmdr setup` is the only command that needs an interactive terminal; without one it prints the non-interactive equivalents (`pmdr app install`, `pmdr app login --enable`, `npx skills add arielbk/pmdr`).
+Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start the session, print one line pointing at `pmdr status --json`, and exit instead of holding the pipe open. `pmdr setup` is the only command that needs an interactive terminal; without one it prints the non-interactive equivalents (`pmdr app install`, `pmdr app login --enable`, `npx -y skills add arielbk/pmdr -g -s pmdr-cli set-up-pmdr -y`).
 
 `pmdr serve` listens on port `7777` by default (`--port` to change it). Open `http://<machine-name>.local:<port>` from another device on the same network to see the live status.
 
 ## Integrations
 
-`pmdr status --json` is the whole integration surface for status displays. There is no daemon and no socket: a status bar, prompt or widget polls the command (or watches `~/.local/state/pmdr/state.json`) and renders from the payload. For tmux it is one line:
+Status displays read `pmdr status --json`: a status bar, prompt or widget polls the command (or watches `~/.local/state/pmdr/state.json`) and renders from the payload. Agents and scripts that want to know when something happens follow `pmdr watch --json`. There is no daemon and no socket. For tmux it is one line:
 
 ```tmux
 set -g status-right '#(pmdr status)'
 ```
 
-[INTEGRATIONS.md](INTEGRATIONS.md) covers the payload fields, the drift-free rendering rule, when to poll, and a fuller tmux setup.
+[INTEGRATIONS.md](INTEGRATIONS.md) covers the payload fields, the drift-free rendering rule, when to poll, the `pmdr watch` stream, and a fuller tmux setup.
 
 ## Managing the menubar app
 
@@ -170,7 +171,7 @@ Everything is per-user, so nothing needs `sudo`. `pmdr app install` is idempoten
 ```sh
 npm install -g @pmdr/cli@latest
 pmdr app install          # move the menubar app to the version the CLI ships
-npx skills update pmdr-cli
+npx skills update pmdr-cli set-up-pmdr
 ```
 
 Coming from `@arielbk/pmdr` (0.4.0 and earlier)? The package moved. Swap it once; your state in `~/.local/state/pmdr/` stays where it is:
@@ -183,7 +184,6 @@ npm uninstall -g @arielbk/pmdr && npm install -g @pmdr/cli
 
 pmdr's job stays the same: collect, never get in the way, and be easy to plug into. What's being explored next:
 
-- **A live note stream.** `pmdr note --follow --json`, one stamped line per note, as a clean contract for background agents instead of tailing a file.
 - **A day view.** The day's sessions on a timeline with each note pinned where it happened.
 - **Agent access over MCP**, for agents that don't shell out.
 - **macOS Focus**, so a pmdr session can quiet your notifications.

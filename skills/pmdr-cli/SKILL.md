@@ -1,6 +1,6 @@
 ---
 name: pmdr-cli
-description: Drives the `pmdr` pomodoro CLI non-interactively from an agent — start/pause/resume/stop a timer, check status, query completions and notes over a date range, and manage projects. Use when the user mentions pmdr, pomodoros, "start a timer", "what's my status", asks what they worked on over some period, project tracking, or asks to script work sessions in the terminal.
+description: Drives the `pmdr` pomodoro CLI non-interactively from an agent — start/pause/resume/stop a timer, check status, query completions and notes over a date range, stream notes and breaks as they happen, and manage projects. Use when the user mentions pmdr, pomodoros, "start a timer", "what's my status", asks what they worked on over some period, project tracking, or asks to script work sessions in the terminal.
 ---
 
 # pmdr CLI
@@ -10,7 +10,7 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 ## Non-interactive contract
 
 - Read commands (`status`, `log`, `today`, `project list`) accept `--json`. **Always prefer `--json`** when consuming output programmatically — the human format may change.
-- `pmdr start` is interactive by default (prompts for project via `@clack/prompts`). To run from an agent, **always** pass `--project <name>` AND `--no-interactive`. The project will be auto-created if it doesn't exist.
+- `pmdr start` never prompts. Pass `--project <name>` so the session lands where you mean it to: without it, `start` reuses the last project. The project will be auto-created if it doesn't exist.
 - Errors → exit 1 with message on stderr. Success → exit 0.
 - `pmdr` with no subcommand is a router: it runs `pmdr setup` on a fresh install *if* stdin and stdout are a TTY, attaches to a session already running, or otherwise starts one. From an agent it never onboards and never blocks — but prefer the explicit subcommands, so what you asked for does not depend on the machine's state.
 
@@ -18,13 +18,14 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 
 | Command | Purpose | Non-interactive form |
 |---|---|---|
-| `start` | Begin a pomodoro | `pmdr start --project NAME --duration 25m --no-interactive [--force] [--detach]` |
+| `start` | Begin a pomodoro | `pmdr start --project NAME --duration 25m --detach [--force]` |
 | `pause` | Pause running timer | `pmdr pause` |
 | `resume` | Resume paused timer | `pmdr resume` |
 | `stop` | Stop & discard timer | `pmdr stop` |
 | `status` | Current timer state, including focus vs. break | `pmdr status --json` |
 | `note TEXT` | Capture a note, stamped with the current project and phase | `pmdr note "call the dentist"` |
 | `log` | Completions + notes over a date range | `pmdr log [--from YYYY-MM-DD] [--to YYYY-MM-DD] --json [--project NAME]` |
+| `watch` | Stream notes, breaks and focus as they happen | `pmdr watch --json [--since TIME]` (runs until stopped) |
 | `today` | Alias for today's range | `pmdr today --json [--project NAME]` |
 | `project add NAME` | Create project | `pmdr project add "Work" [--color amber]` |
 | `project list` | List projects | `pmdr project list --json [--include-archived]` |
@@ -81,6 +82,28 @@ Pass `--project "(unassigned)"` to match completions with no project.
 Days with neither completions nor notes are omitted from `days` entirely — a day
 present with an empty `groups` array but populated `notes` means notes only.
 
+## Following along with `watch`
+
+`pmdr watch --json` prints one JSON object per line and **runs until it is
+stopped**, so run it in the background and read its output as it arrives.
+
+- **The first timer line is the current state** (`focus`, `break` or `idle`). Later
+  ones are changes.
+- `break` means a focus block ran out and the user is free, even if they never
+  start the break timer. There is one per block. Focus stopped early sends `idle`.
+- Pausing sends nothing: a paused focus block still counts as focus.
+- `--since TIME` first replays notes saved after that time (epoch ms, `YYYY-MM-DD`
+  or `YYYY-MM-DDTHH:MM`), then carries on live. Pass the `at` of the last note you
+  handled to restart without missing any. Only notes are replayed, not breaks.
+- It only reads, so it is safe alongside the menubar app and other commands.
+
+**Older CLIs don't have it.** `pmdr watch` then exits 1 with `Unknown command
+watch`. (`pmdr watch --help` exits 0 either way, so don't test with that.) Suggest
+`npm install -g @pmdr/cli@latest`; if that version doesn't have it yet either,
+poll `pmdr log --json` and `pmdr status --json`.
+
+## Starting a timer
+
 `start` flags worth knowing:
 - `--force` — discard any running/paused timer before starting. Saves a separate `pmdr stop`.
 - `--detach` — initialize the timer and exit immediately; skips the countdown render. Prefer this over `&` backgrounding when you just want the timer running.
@@ -130,6 +153,13 @@ present with an empty `groups` array but populated `notes` means notes only.
   "total": { "pomodoros": 3, "totalMs": 4500000 }   // across the whole range
 }
 
+// pmdr watch --json  (one object per line)
+{ "type": "note", "at": 1797812112459, "text": "Call the dentist back", "project": "Work", "phase": "focus" }
+{ "type": "break", "at": 1797812700000, "project": "Work" }   // focus ran out
+{ "type": "focus", "at": 1797813050000, "project": "Work" }   // a focus block started
+{ "type": "idle", "at": 1797814550000 }                       // stopped early, or the break ended
+// `at` is when it happened. A note's project and phase are "" when no timer was running.
+
 // pmdr project list --json
 { "projects": [{ "name": "Work", "archived": false, "createdAt": "…", "color": "sage" }] }
 ```
@@ -166,8 +196,8 @@ pmdr status --json
 # 2. Ensure project exists (idempotent — start auto-creates)
 pmdr project list --json
 
-# 3. Start a 25-minute session, backgrounded
-pmdr start --project "Deep Work" --duration 25m --no-interactive &
+# 3. Start a 25-minute session and return
+pmdr start --project "Deep Work" --duration 25m --detach
 
 # 4. Later, summarize the day
 pmdr today --json
@@ -183,4 +213,4 @@ pmdr log --from 2026-08-01 --to 2026-08-07 --json
 
 ## Source
 
-Repo: `/Users/arielbk/Projects/side/pmdr` — CLI at `apps/cli/src/`. Run `pmdr --help` or `pmdr <cmd> --help` to confirm flags after upgrades.
+Repo: <https://github.com/arielbk/pmdr> — CLI at `apps/cli/src/`. Run `pmdr --help` or `pmdr <cmd> --help` to confirm flags after upgrades.

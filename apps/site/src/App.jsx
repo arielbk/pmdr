@@ -89,7 +89,7 @@ function Logo() {
  * Which section is under the nav. The scrim takes that section's colour, the matching
  * link lights up.
  */
-function useNavState(ref) {
+function useNavState() {
   const [s, setS] = useState({ mode: 'top', onBand: false, active: null })
   useEffect(() => {
     // Three modes:
@@ -115,7 +115,6 @@ function useNavState(ref) {
         if (y <= 0) mode = 'top'
         else if (y - anchor > NUDGE) { mode = 'hidden'; anchor = y }
       }
-      ref.current?.style.setProperty('--top-y', `${-Math.min(y, OFF)}px`)
       const probe = 48
       const band = document.getElementById('agent')?.getBoundingClientRect()
       const how = document.getElementById('how')?.getBoundingClientRect()
@@ -127,17 +126,16 @@ function useNavState(ref) {
     window.addEventListener('scroll', on, { passive: true })
     window.addEventListener('resize', on)
     return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on) }
-  }, [ref])
+  }, [])
   return s
 }
 
 function Nav({ m }) {
-  const ref = useRef(null)
-  const { mode, onBand, active } = useNavState(ref)
+  const { mode, onBand, active } = useNavState()
   const scrolled = mode !== 'top'
   const linkColor = (id) => (active === id ? 'var(--text)' : onBand ? '#8A8C93' : undefined)
   return (
-    <motion.nav ref={ref} className={`nav ${mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
+    <motion.nav className={`nav ${mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
       <div className="scrim" aria-hidden>
         <div className="scrim-blur" />
         <div className="scrim-tint" style={{ '--c': '16 18 22', opacity: onBand ? 0 : 1 }} />
@@ -274,19 +272,18 @@ function Seen({ m }) {
 /**
  * A soft light behind a step's visual: a blurred ellipse (not a radial gradient, so
  * there are no edges), centred on the visual and nudged by x. It brightens as the
- * visual arrives and then breathes very slowly.
+ * visual arrives and then breathes very slowly, pausing while it's off screen.
  */
 function Glow({ children, color = AMBER, w = 160, h = 140, x = 0, y = 0 }) {
   const ref = useRef(null)
-  const on = useInView(ref, { once: true, margin: '0px 0px -20% 0px' })
+  const arrived = useInView(ref, { once: true, margin: '0px 0px -20% 0px' })
+  const near = useInView(ref, { margin: '80px 0px' })
   return (
     <div ref={ref} style={{ position: 'relative', maxWidth: '100%' }}>
-      <motion.div
+      <div
         aria-hidden
-        style={{ position: 'absolute', left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)`, width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, borderRadius: '50%', background: color, filter: 'blur(28px)', pointerEvents: 'none' }}
-        initial={{ opacity: 0, scale: 0.7 }}
-        animate={on ? { opacity: [0, 0.1, 0.07, 0.1], scale: [0.7, 1, 1.06, 1] } : {}}
-        transition={{ duration: 7, times: [0, 0.15, 0.6, 1], ease: 'easeInOut', repeat: Infinity, repeatType: 'mirror', delay: 0.2 }}
+        className={`glow${arrived && near ? ' on' : ''}`}
+        style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)`, width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2, background: color }}
       />
       <div style={{ position: 'relative' }}>{children}</div>
     </div>
@@ -515,7 +512,7 @@ function SetupChat({ m, skill }) {
             transition={{ duration: 0.3, ease: EASE_OUT }}>
             {shown ? shown.reply : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <span>Done. I’ll check what you drop each hour, get what I can ready, and hold it until your next break.</span>
+                <span>Done. I’ll get what you drop ready, and hold it until your next break.</span>
                 <span className="mono" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, lineHeight: '16px', color: SKY }}>
                   <span>+ watch-my-notes</span><span>+ plan-my-day</span>
                 </span>
@@ -670,7 +667,7 @@ function Close({ m }) {
       {m && <p style={{ fontSize: 15, lineHeight: '22px', color: 'var(--muted)' }}>Or, at your computer, install it now:</p>}
       <NpmPill />
       <p style={{ color: 'var(--faint)', fontSize: 14, lineHeight: '20px' }}>
-        Free. Menu bar app for macOS 14+, CLI anywhere Node 18+ runs.
+        Free. Menu bar app for macOS 14+, CLI anywhere Node 20.12+ runs.
       </p>
     </Reveal>
   )

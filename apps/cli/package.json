@@ -28,11 +28,15 @@
     "dist",
     "bundled-app"
   ],
+  "engines": {
+    "node": ">=20.12.0"
+  },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
     "build": "tsup",
+    "prepack": "node src/package-readme.ts",
     "build:app": "../../scripts/build-menubar-zip.sh",
     "dev": "tsup --watch",
     "lint": "eslint src",
