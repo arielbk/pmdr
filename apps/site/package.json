@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",
-    "deploy": "cf build && node scripts/carry-over-assets.mjs && cf deploy --prebuilt"
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
     "motion": "^12.23.0",
