@@ -10,6 +10,7 @@ import projectCmd from "./commands/project.js";
 import serveCmd from "./commands/serve.js";
 import configCmd from "./commands/config.js";
 import noteCmd from "./commands/note.js";
+import watchCmd from "./commands/watch.js";
 import appCmd from "./commands/app.js";
 import setupCmd from "./commands/setup.js";
 import { cliVersion } from "./version.js";
@@ -26,6 +27,7 @@ const subCommands = {
   serve: serveCmd,
   config: configCmd,
   note: noteCmd,
+  watch: watchCmd,
   app: appCmd,
   setup: setupCmd,
 };

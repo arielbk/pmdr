@@ -512,7 +512,7 @@ function SetupChat({ m, skill }) {
             transition={{ duration: 0.3, ease: EASE_OUT }}>
             {shown ? shown.reply : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <span>Done. I’ll check what you drop each hour, get what I can ready, and hold it until your next break.</span>
+                <span>Done. I’ll get what you drop ready, and hold it until your next break.</span>
                 <span className="mono" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, lineHeight: '16px', color: SKY }}>
                   <span>+ watch-my-notes</span><span>+ plan-my-day</span>
                 </span>

@@ -70,7 +70,7 @@ Each note in `pmdr log --json` carries what an agent needs to make sense of it:
 Two ways to plug in:
 
 - **End of day.** `pmdr log --json --from 2026-12-19` returns every session and note in the range (inclusive, `YYYY-MM-DD`).
-- **As it happens.** Notes are appended to `~/.local/state/pmdr/notes.jsonl`, so a background agent can tail the file and pick each one up as it lands.
+- **As it happens.** `pmdr watch --json` prints a line for each note as it lands, and one when your break begins, so a background agent can get things ready while you focus and hand them over when you stop.
 
 The skill is pinned to the commit it was fetched from, so run `npx skills update pmdr-cli` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
 
@@ -116,6 +116,7 @@ pmdr today          # today's sessions
 pmdr log            # sessions and notes over a date range (--from/--to, inclusive)
 pmdr project ...    # add, rename, colour and archive projects
 pmdr config ...     # durations, daily goal, sounds
+pmdr watch          # stream notes and breaks as they happen (--json, --since)
 pmdr serve          # serve a read-only status page on your local network
 pmdr app ...        # install, update or remove the menubar app
 ```
@@ -138,13 +139,13 @@ Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start th
 
 ## Integrations
 
-`pmdr status --json` is the whole integration surface for status displays. There is no daemon and no socket: a status bar, prompt or widget polls the command (or watches `~/.local/state/pmdr/state.json`) and renders from the payload. For tmux it is one line:
+Status displays read `pmdr status --json`: a status bar, prompt or widget polls the command (or watches `~/.local/state/pmdr/state.json`) and renders from the payload. Agents and scripts that want to know when something happens follow `pmdr watch --json`. There is no daemon and no socket. For tmux it is one line:
 
 ```tmux
 set -g status-right '#(pmdr status)'
 ```
 
-[INTEGRATIONS.md](INTEGRATIONS.md) covers the payload fields, the drift-free rendering rule, when to poll, and a fuller tmux setup.
+[INTEGRATIONS.md](INTEGRATIONS.md) covers the payload fields, the drift-free rendering rule, when to poll, the `pmdr watch` stream, and a fuller tmux setup.
 
 ## Managing the menubar app
 
@@ -183,7 +184,6 @@ npm uninstall -g @arielbk/pmdr && npm install -g @pmdr/cli
 
 pmdr's job stays the same: collect, never get in the way, and be easy to plug into. What's being explored next:
 
-- **A live note stream.** `pmdr note --follow --json`, one stamped line per note, as a clean contract for background agents instead of tailing a file.
 - **A day view.** The day's sessions on a timeline with each note pinned where it happened.
 - **Agent access over MCP**, for agents that don't shell out.
 - **macOS Focus**, so a pmdr session can quiet your notifications.

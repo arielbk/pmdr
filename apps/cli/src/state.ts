@@ -5,6 +5,9 @@ import {
   mkdirSync,
   appendFileSync,
   renameSync,
+  openSync,
+  closeSync,
+  statSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +27,13 @@ export interface StateRecord {
 
 /** A pending (born-paused) break left untouched longer than this is treated as abandoned. */
 export const STALE_BREAK_THRESHOLD_MS = 60 * 60 * 1000; // 1 hour
+
+/** An advance takes milliseconds, so a lock older than this was left by a crash. */
+const ADVANCE_LOCK_STALE_MS = 2_000;
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
 
 type ConfigReader = Pick<
   ReturnType<typeof createConfigModule>,
@@ -124,6 +134,7 @@ export function createStateModule(
   const completionsFile = join(stateDir, "completions.jsonl");
   const eventsFile = join(stateDir, "events.jsonl");
   const notesFile = join(stateDir, "notes.jsonl");
+  const advanceLockFile = join(stateDir, "advance.lock");
   const config = options.config ?? createConfigModule();
 
   function appendEvent(event: EventRecord): void {
@@ -238,7 +249,63 @@ export function createStateModule(
     clearState();
   }
 
+  function needsAdvance(now: number): boolean {
+    const file = readState();
+    if (!file) return false;
+    const staleBreak =
+      file.phase === "break" &&
+      file.pausedAt !== null &&
+      now - file.pausedAt > STALE_BREAK_THRESHOLD_MS;
+    return staleBreak || deriveState({ file, now }).kind === "expired";
+  }
+
+  /**
+   * Run `fn` while holding the advance lock. Several processes (the menubar app,
+   * a status bar, an agent) notice an expired timer at the same moment, and
+   * without this each of them could log the same completion.
+   */
+  function withAdvanceLock(fn: () => void): void {
+    while (true) {
+      try {
+        closeSync(openSync(advanceLockFile, "wx"));
+        break;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code ?? "";
+        // Can't write here, as in an agent's sandbox. Go on without the lock:
+        // clearing a finished break quietly does nothing, and status still reads.
+        if (["EACCES", "EPERM", "EROFS"].includes(code)) return fn();
+        if (code !== "EEXIST") throw e;
+      }
+      try {
+        const age = Math.abs(Date.now() - statSync(advanceLockFile).mtimeMs);
+        if (age > ADVANCE_LOCK_STALE_MS) {
+          unlinkSync(advanceLockFile);
+          continue;
+        }
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        continue; // released in the meantime
+      }
+      sleepSync(5);
+    }
+    try {
+      fn();
+    } finally {
+      try {
+        unlinkSync(advanceLockFile);
+      } catch {
+        // already gone
+      }
+    }
+  }
+
   function advancePhaseIfExpired(now: number): void {
+    // The usual case has nothing to do, and takes no lock.
+    if (!needsAdvance(now)) return;
+    withAdvanceLock(() => advancePhase(now));
+  }
+
+  function advancePhase(now: number): void {
     while (true) {
       const file = readState();
       if (!file) return;
@@ -262,12 +329,17 @@ export function createStateModule(
       const completedFocusBlocks = file.completedFocusBlocks ?? 0;
 
       if (phase === "focus") {
-        appendCompletion({
-          completedAt,
-          durationMs: file.durationMs,
-          project: file.project ?? "(unassigned)",
-          ...(file.id ? { id: file.id } : {}),
-        });
+        // Already logged if a previous advance was cut short before writing the break.
+        const alreadyLogged =
+          file.id !== undefined && readCompletions().some((c) => c.id === file.id);
+        if (!alreadyLogged) {
+          appendCompletion({
+            completedAt,
+            durationMs: file.durationMs,
+            project: file.project ?? "(unassigned)",
+            ...(file.id ? { id: file.id } : {}),
+          });
+        }
         // Key off today's total completion count (now includes this new entry)
         // rather than the state-file counter which resets on every fresh start.
         const todayCount = countTodayFocusBlocks(completedAt);
