@@ -2,8 +2,30 @@ import AppKit
 import PmdrMenubarCore
 import SwiftUI
 
-/// The Settings window (Paper: Settings · v2): grouped cards of native
-/// controls on the dark Bezel ground. Every change applies live.
+/// The sidebar's sections, in order.
+enum SettingsPane: CaseIterable, Hashable {
+    case general, timer, shortcuts
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .timer: "Timer"
+        case .shortcuts: "Shortcuts"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "slider.horizontal.3"
+        case .timer: "stopwatch"
+        case .shortcuts: "keyboard"
+        }
+    }
+}
+
+/// The Settings window (Paper: Settings · Directions, "B · Sidebar"): a
+/// sidebar of sections beside one pane of native controls. Every change
+/// applies live.
 ///
 /// Thin by design — reads `SettingsModel` and calls its intents. Clamping,
 /// debouncing, CLI writes and failure handling all live in the model.
@@ -11,85 +33,27 @@ struct SettingsView: View {
     let model: SettingsModel
 
     @AppStorage("autoStartBreaks") private var autoStartBreaks = false
+    @State private var pane: SettingsPane
     @State private var isConfirmingRestore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Opens on Timer, the section people come here for.
+    init(model: SettingsModel, pane: SettingsPane = .timer) {
+        self.model = model
+        _pane = State(initialValue: pane)
+    }
 
     private var isAtDefaults: Bool { model.isAtDefaults && !autoStartBreaks }
 
     var body: some View {
-        VStack(spacing: SettingsMetrics.sectionSpacing) {
-            if let message = model.errorMessage {
-                SettingsCard {
-                    errorRow(message)
-                        .padding(.vertical, Spacing.md)
-                }
-                .transition(.reveal(reduceMotion: reduceMotion))
-            }
-
-            SettingsSection("General") {
-                SettingsCard {
-                    SettingsRow(SettingsModel.loginItemTitle) {
-                        settingsSwitch(SettingsModel.loginItemTitle, isOn: Binding(
-                            get: { model.launchAtLogin },
-                            set: { model.setLaunchAtLogin($0) }
-                        ))
-                    }
-                }
-            }
-
-            SettingsSection("Timer") {
-                SettingsCard {
-                    CycleStrip(cycle: CyclePreview(values: model.values))
-                    ForEach(Array(SettingsNumber.allCases.enumerated()), id: \.element) { index, number in
-                        numberRow(number, divided: index > 0)
-                    }
-                    SettingsRow("Start breaks automatically", divided: true) {
-                        settingsSwitch("Start breaks automatically", isOn: $autoStartBreaks)
-                    }
-                    .help("Start a break when focus ends while the menu bar app is running.")
-                }
-            }
-
-            SettingsSection("Sounds") {
-                HStack(spacing: Spacing.sm) {
-                    ForEach(SettingsSound.allCases, id: \.self) { sound in
-                        SoundCard(model: model, sound: sound)
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                SettingsSection("Keyboard Shortcuts") {
-                    SettingsCard {
-                        ForEach(Array(ShortcutSlot.allCases.enumerated()), id: \.element) { index, slot in
-                            SettingsRow(slot.title, divided: index > 0) {
-                                ShortcutRecorderField(model: model, slot: slot, shortcut: model.shortcuts[slot])
-                                    .fixedSize()
-                            }
-                        }
-                    }
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    shortcutFooter
-                    HStack {
-                        Spacer()
-                        Button("Restore Defaults…") { isConfirmingRestore = true }
-                            .disabled(isAtDefaults)
-                            .help("Reset every setting in this window to its default.")
-                    }
-                    .frame(height: 60)
-                }
-                .padding(.leading, SettingsMetrics.headerInset)
-            }
+        HStack(spacing: 0) {
+            sidebar
+            detail
         }
-        .frame(width: SettingsMetrics.contentWidth)
-        // The native title bar is shorter than the design's 52 pt band.
-        .padding(.top, Spacing.md)
-        .padding(.bottom, Spacing.sm)
-        .frame(width: SettingsMetrics.windowWidth)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: SettingsMetrics.windowSize.width, height: SettingsMetrics.windowSize.height)
         .foregroundStyle(SettingsPalette.text)
         .background(SettingsPalette.ground)
+        .ignoresSafeArea(edges: .top)
         .environment(\.colorScheme, .dark)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.errorMessage)
         .animation(Motion.snappy, value: model.shortcutConflict)
@@ -106,6 +70,146 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: Sidebar
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(SettingsPane.allCases, id: \.self) { sidebarRow($0) }
+            Spacer(minLength: 0)
+            Button {
+                isConfirmingRestore = true
+            } label: {
+                Text("Restore Defaults…").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isAtDefaults)
+            .help("Reset timer, sound and shortcut settings to their defaults.")
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, SettingsMetrics.sidebarTopInset)
+        .padding(.bottom, 16)
+        .frame(width: SettingsMetrics.sidebarWidth)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(SettingsPalette.sidebar)
+        .overlay(alignment: .trailing) {
+            SettingsPalette.divider.frame(width: 1)
+        }
+    }
+
+    private func sidebarRow(_ item: SettingsPane) -> some View {
+        let selected = item == pane
+        return Button {
+            pane = item
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 13))
+                    .foregroundStyle(selected ? SettingsPalette.focus : SettingsPalette.secondaryText)
+                    .frame(width: 18)
+                    .accessibilityHidden(true)
+                Text(item.title)
+                    .font(selected ? SettingsFont.value : SettingsFont.row)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(
+                selected ? SettingsPalette.hairline : .clear,
+                in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    // MARK: Detail
+
+    private var detail: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(pane.title)
+                    .font(SettingsFont.title)
+                    .frame(height: 26)
+                    .accessibilityAddTraits(.isHeader)
+                if pane == .shortcuts { shortcutHint }
+            }
+            .padding(.horizontal, SettingsMetrics.paneInset)
+            .padding(.top, 24)
+
+            // Everything fits; this only scrolls if a long error pushes it down.
+            ScrollView {
+                VStack(alignment: .leading, spacing: SettingsMetrics.groupSpacing) {
+                    if let message = model.errorMessage {
+                        SettingsCard {
+                            errorRow(message)
+                                .padding(.vertical, Spacing.md)
+                        }
+                        .transition(.reveal(reduceMotion: reduceMotion))
+                    }
+                    paneContent
+                }
+                .padding(.horizontal, SettingsMetrics.paneInset)
+                .padding(.top, SettingsMetrics.groupSpacing)
+                .padding(.bottom, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private var paneContent: some View {
+        switch pane {
+        case .general:
+            SettingsCard {
+                SettingsRow(SettingsModel.loginItemTitle) {
+                    settingsSwitch(SettingsModel.loginItemTitle, isOn: Binding(
+                        get: { model.launchAtLogin },
+                        set: { model.setLaunchAtLogin($0) }
+                    ))
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Sounds")
+                    .font(SettingsFont.header)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: Spacing.md) {
+                    ForEach(SettingsSound.allCases, id: \.self) { sound in
+                        SoundCard(model: model, sound: sound)
+                    }
+                }
+            }
+        case .timer:
+            // The strip explains the whole cycle at a glance, so it gets more
+            // air than the groups below it.
+            CycleStrip(cycle: CyclePreview(values: model.values))
+                .padding(.vertical, SettingsMetrics.stripMargin)
+            SettingsCard {
+                numberRow(.focusMinutes)
+                numberRow(.shortBreakMinutes, divided: true)
+                numberRow(.longBreakMinutes, divided: true)
+                numberRow(.longBreakEvery, divided: true)
+            }
+            SettingsCard {
+                numberRow(.dailyGoal)
+                SettingsRow("Start breaks automatically", divided: true) {
+                    settingsSwitch("Start breaks automatically", isOn: $autoStartBreaks)
+                }
+                .help("Start a break when focus ends while the menu bar app is running.")
+            }
+        case .shortcuts:
+            SettingsCard {
+                ForEach(Array(ShortcutSlot.allCases.enumerated()), id: \.element) { index, slot in
+                    SettingsRow(slot.title, detail: slot.detail, divided: index > 0) {
+                        ShortcutRecorderField(model: model, slot: slot, shortcut: model.shortcuts[slot])
+                            .fixedSize()
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Rows
 
     private func settingsSwitch(_ title: String, isOn: Binding<Bool>) -> some View {
@@ -117,14 +221,14 @@ struct SettingsView: View {
             .labelsHidden()
     }
 
-    private func numberRow(_ number: SettingsNumber, divided: Bool) -> some View {
+    private func numberRow(_ number: SettingsNumber, divided: Bool = false) -> some View {
         // The model clamps, so neither the field nor the stepper can hold an
         // out-of-range value.
         let value = Binding(
             get: { model.values[number] },
             set: { model.set(number, to: $0) }
         )
-        return SettingsRow(number.title, divided: divided) {
+        return SettingsRow(number.title, swatch: swatch(number), divided: divided) {
             HStack(spacing: 9) {
                 HStack(spacing: 5) {
                     SettingsNumberField(number: number, value: value)
@@ -139,17 +243,30 @@ struct SettingsView: View {
         }
     }
 
+    /// Ties a length to its segments in the cycle strip. "Long break every"
+    /// has no segment of its own but keeps the lane, so the labels line up.
+    private func swatch(_ number: SettingsNumber) -> Color? {
+        switch number {
+        case .focusMinutes: SettingsPalette.focus
+        case .shortBreakMinutes: SettingsPalette.shortBreak
+        case .longBreakMinutes: SettingsPalette.longBreak
+        case .longBreakEvery: .clear
+        case .dailyGoal: nil
+        }
+    }
+
+    /// How to record, replaced by the reason when a shortcut is refused.
     @ViewBuilder
-    private var shortcutFooter: some View {
+    private var shortcutHint: some View {
         if let conflict = model.shortcutConflict {
             Label(conflict.message, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(PmdrColor.warning)
-                .font(SettingsFont.caption)
+                .font(SettingsFont.row)
                 .transition(.opacity)
         } else {
             Text("Click a shortcut, then press the new combination. Esc cancels.")
                 .foregroundStyle(SettingsPalette.secondaryText)
-                .font(SettingsFont.caption)
+                .font(SettingsFont.row)
                 .transition(.opacity)
         }
     }
@@ -178,28 +295,6 @@ struct SettingsView: View {
 
 // MARK: - Layout
 
-/// A titled group: a 28 pt header above its card(s).
-private struct SettingsSection<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title)
-                .font(SettingsFont.header)
-                .padding(.leading, SettingsMetrics.headerInset)
-                .frame(maxWidth: .infinity, minHeight: SettingsMetrics.headerHeight, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            content
-        }
-    }
-}
-
 private struct SettingsCard<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -211,26 +306,45 @@ private struct SettingsCard<Content: View>: View {
     }
 }
 
-/// A label on the left, a control on the right, with an optional hairline
-/// above it.
+/// A label on the left (with an optional colour key and second line), a
+/// control on the right, and an optional hairline above.
 private struct SettingsRow<Control: View>: View {
     let title: String
-    var divided = false
+    let detail: String?
+    let swatch: Color?
+    let divided: Bool
     @ViewBuilder let control: Control
 
-    init(_ title: String, divided: Bool = false, @ViewBuilder control: () -> Control) {
+    init(_ title: String, detail: String? = nil, swatch: Color? = nil, divided: Bool = false,
+         @ViewBuilder control: () -> Control) {
         self.title = title
+        self.detail = detail
+        self.swatch = swatch
         self.divided = divided
         self.control = control()
     }
 
     var body: some View {
         HStack {
-            Text(title).font(SettingsFont.row)
+            if let swatch {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(swatch)
+                    .frame(width: SettingsMetrics.swatch, height: SettingsMetrics.swatch)
+                    .padding(.trailing, 2)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(SettingsFont.row)
+                if let detail {
+                    Text(detail)
+                        .font(SettingsFont.caption)
+                        .foregroundStyle(SettingsPalette.secondaryText)
+                }
+            }
             Spacer(minLength: Spacing.sm)
             control
         }
-        .frame(height: SettingsMetrics.rowHeight)
+        .frame(height: detail == nil ? SettingsMetrics.rowHeight : SettingsMetrics.detailRowHeight)
         .overlay(alignment: .top) {
             if divided { SettingsHairline() }
         }
@@ -254,7 +368,7 @@ private struct CycleStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
+        VStack(alignment: .leading, spacing: Spacing.md) {
             GeometryReader { proxy in
                 let widths = cycle.widths(in: proxy.size.width, gap: SettingsMetrics.stripGap)
                 HStack(spacing: SettingsMetrics.stripGap) {
@@ -275,9 +389,6 @@ private struct CycleStrip: View {
             .font(SettingsFont.caption)
             .foregroundStyle(SettingsPalette.secondaryText)
         }
-        .padding(.top, 14)
-        .padding(.bottom, Spacing.md)
-        .overlay(alignment: .bottom) { SettingsHairline() }
         .animation(Motion.unlessReduced(Motion.snappy, reduceMotion), value: cycle)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(cycle.summary). \(cycle.totalMinutes) minutes in total.")
@@ -356,7 +467,7 @@ private struct SoundCard: View {
             .accessibilityLabel(sound.title)
             .accessibilityValue(name)
         }
-        .padding(SettingsMetrics.cardInset)
+        .padding(14)
         .frame(maxWidth: .infinity)
         .background(SettingsPalette.card,
                     in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
@@ -416,6 +527,12 @@ struct ShortcutRecorderField: NSViewRepresentable {
         }
         button.onRecordingChanged = { model.setRecordingShortcut($0) }
         return button
+    }
+
+    /// One width for every row, growing for the recording prompt.
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ShortcutRecorderButton, context: Context) -> CGSize? {
+        let size = nsView.intrinsicContentSize
+        return CGSize(width: max(SettingsMetrics.recorderWidth, size.width), height: size.height)
     }
 
     func updateNSView(_ button: ShortcutRecorderButton, context: Context) {

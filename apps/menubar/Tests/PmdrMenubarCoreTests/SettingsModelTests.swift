@@ -366,7 +366,7 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(model.shortcuts, .defaults)
         XCTAssertEqual(appliedShortcuts, [])
         XCTAssertEqual(model.shortcutConflict?.takenBy, .captureNote)
-        XCTAssertEqual(model.shortcutConflict?.message, "⌃⌥⌘n is already used by Capture note.")
+        XCTAssertEqual(model.shortcutConflict?.message, "⌥⇧n is already used by Capture note.")
     }
 
     func test_re_recording_a_slots_own_shortcut_is_not_a_conflict() {

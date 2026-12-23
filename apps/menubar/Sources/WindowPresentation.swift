@@ -26,7 +26,7 @@ extension NSWindow {
         makeKeyAndOrderFront(nil)
     }
 
-    /// Dark, title-less chrome for the Projects and Insights windows: content
+    /// Dark, title-less chrome for the Projects, Insights and Settings windows: content
     /// runs under a transparent 52pt titlebar (an empty unified toolbar), so
     /// the traffic lights sit on the window's own ground as in Paper.
     func applyBezelChrome() {

@@ -59,9 +59,9 @@ A side-by-side preview build can pass `PMDR_APP_ID=dev.pmdr.bezelpreview` to xco
 
 | Key | Where | Does |
 | --- | --- | --- |
-| ⌃⌥⌘N | anywhere | Summon or dismiss the note capture panel |
-| ⌃⌥⌘P | anywhere | Summon or dismiss the floating timer |
-| ⌥⌘Return | anywhere | Start / pause / resume the timer (opens the popover if there's no project to resume) |
+| ⌥⇧Space | anywhere | Summon or dismiss the note capture panel |
+| ⌥⇧P | anywhere | Summon or dismiss the floating timer |
+| ⌥⇧Return | anywhere | Start / pause / resume the timer (opens the popover if there's no project to resume) |
 | ⌘/ | capture panel | Toggle today's note history open and closed |
 | Return | capture panel | Save the note (`pmdr note …`) and dismiss |
 | Escape | capture panel | Dismiss without saving |
@@ -101,7 +101,7 @@ apps/menubar/
 │   ├── HotkeyManager.swift      # Carbon global-hotkey registration + ShortcutRecorderButton
 │   ├── MainMenu.swift           # hidden Edit menu so ⌘C/⌘V work in text fields
 │   ├── Settings/
-│   │   ├── SettingsView.swift   # SwiftUI live-apply cards, cycle strip, sound cards, shortcut recorder
+│   │   ├── SettingsView.swift   # sidebar (General/Timer/Shortcuts) + live-apply pane, cycle strip, shortcut recorder
 │   │   └── SettingsWindowController.swift # NSWindow shell hosting SettingsView
 │   ├── Insights/
 │   │   ├── InsightsWindowController.swift # window shell; loads once per open

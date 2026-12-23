@@ -94,6 +94,13 @@ final class ShortcutRecorderButton: NSButton {
         return resigned
     }
 
+    /// Switching Settings sections removes the button without resigning first
+    /// responder; end recording so global hotkeys don't stay suspended.
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { setRecording(false) }
+    }
+
     private func record(_ event: NSEvent) {
         if Int(event.keyCode) == kVK_Escape {
             finishRecording()

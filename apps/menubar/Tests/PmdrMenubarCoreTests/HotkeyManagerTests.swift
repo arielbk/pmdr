@@ -4,20 +4,20 @@ import XCTest
 
 final class HotkeyManagerTests: XCTestCase {
     func testDefaultSettingsMatchTheDocumentedShortcuts() {
-        XCTAssertEqual(HotkeySettings.defaults.timer.displayString, "⌥⌘↩")
-        XCTAssertEqual(HotkeySettings.defaults.floatingTimer.displayString, "⌃⌥⌘P")
-        XCTAssertEqual(HotkeySettings.defaults.captureNote.displayString, "⌃⌥⌘N")
+        XCTAssertEqual(HotkeySettings.defaults.timer.displayString, "⌥⇧↩")
+        XCTAssertEqual(HotkeySettings.defaults.floatingTimer.displayString, "⌥⇧P")
+        XCTAssertEqual(HotkeySettings.defaults.captureNote.displayString, "⌥⇧Space")
     }
 
     @MainActor
-    func testRecorderCapturesOptionCommandReturnInsteadOfPassingItToTheDefaultButton() throws {
+    func testRecorderCapturesOptionShiftReturnInsteadOfPassingItToTheDefaultButton() throws {
         let initial = HotkeyShortcut(keyCode: UInt32(kVK_ANSI_M), modifiers: UInt32(cmdKey), keyLabel: "M")
         let recorder = ShortcutRecorderButton(shortcut: initial)
         recorder.beginRecording()
         let event = try XCTUnwrap(NSEvent.keyEvent(
             with: .keyDown,
             location: .zero,
-            modifierFlags: [.option, .command],
+            modifierFlags: [.option, .shift],
             timestamp: 0,
             windowNumber: 0,
             context: nil,
@@ -51,6 +51,22 @@ final class HotkeyManagerTests: XCTestCase {
         recorder.flagsChanged(with: event)
 
         XCTAssertEqual(recorder.title, "⌃⌥⌘…")
+    }
+
+    @MainActor
+    func testRemovingTheRecorderFromItsWindowEndsRecording() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                              styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let recorder = ShortcutRecorderButton(shortcut: HotkeySettings.defaults.timer)
+        window.contentView?.addSubview(recorder)
+        var changes: [Bool] = []
+        recorder.onRecordingChanged = { changes.append($0) }
+
+        recorder.beginRecording()
+        recorder.removeFromSuperview()
+
+        XCTAssertEqual(changes, [true, false])
     }
 
     func testKeypadEnterRecordsAsItsOwnGlyphRatherThanAnUnprintableCharacter() throws {

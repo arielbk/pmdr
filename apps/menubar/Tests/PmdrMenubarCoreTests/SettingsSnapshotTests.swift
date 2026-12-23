@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 
 /// Opt-in export of the Settings window content for comparison with Paper's
-/// Settings · v2. After scripts/menubar-gen.sh, run from the repository root:
+/// Settings · Directions, "B · Sidebar". After scripts/menubar-gen.sh, run from the repository root:
 /// PMDR_SNAPSHOT_DIR="$PWD/apps/menubar/.derivedData/bezel" scripts/menubar-test.sh SettingsSnapshotTests
 @MainActor
 final class SettingsSnapshotTests: XCTestCase {
@@ -30,26 +30,43 @@ final class SettingsSnapshotTests: XCTestCase {
         let model = SettingsModel(writer: NoWrites(), loginItem: nil)
         model.load(config: PmdrConfig(focusEndSound: "Glass", breakEndSound: "Submarine"),
                    launchAtLogin: false, shortcuts: .defaults)
-        try await export(SettingsView(model: model).defaultAppStorage(defaults),
-                         to: directory, name: "settings")
+        for pane in SettingsPane.allCases {
+            try await export(SettingsView(model: model, pane: pane).defaultAppStorage(defaults),
+                             to: directory, name: "settings-\(pane)")
+        }
+
+        model.record(HotkeySettings.defaults.timer, for: .captureNote)
+        try await export(SettingsView(model: model, pane: .shortcuts).defaultAppStorage(defaults),
+                         to: directory, name: "settings-shortcuts-conflict")
 
         model.set(.longBreakEvery, to: 2)
         model.set(.focusMinutes, to: 50)
         model.set(.longBreakMinutes, to: 30)
         try await export(SettingsView(model: model).defaultAppStorage(defaults),
-                         to: directory, name: "settings-cycle-2x50")
+                         to: directory, name: "settings-timer-2x50")
+
+        let failing = SettingsModel(writer: NoWrites(), loginItem: nil, applyShortcuts: { _ in false })
+        failing.record(HotkeyShortcut(keyCode: 0, modifiers: HotkeySettings.defaults.timer.modifiers, keyLabel: "A"), for: .timer)
+        try await export(SettingsView(model: failing).defaultAppStorage(defaults),
+                         to: directory, name: "settings-timer-error")
+    }
+
+    func testWindowKeepsItsDesignedSize() {
+        let controller = SettingsWindowController(model: SettingsModel(writer: NoWrites(), loginItem: nil))
+        controller.window.layoutIfNeeded()
+        XCTAssertEqual(controller.window.frame.size, SettingsMetrics.windowSize)
     }
 
     /// Renders the window chrome too: the snapshot is a real titled window.
     private func export(_ view: some View, to directory: URL, name: String) async throws {
         // Offscreen windows are never key, so switches draw in their inactive gray.
         let host = NSHostingView(rootView: view.environment(\.displayScale, 2))
-        let size = host.fittingSize
+        host.sizingOptions = []
+        let size = SettingsMetrics.windowSize
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Settings"
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.titlebarAppearsTransparent = true
+        window.applyBezelChrome()
         window.backgroundColor = SettingsPalette.groundNS
         window.contentView = host
         defer { window.contentView = nil }

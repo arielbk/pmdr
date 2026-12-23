@@ -2,7 +2,7 @@
  * The hero's faux desktop: one doc you're writing, the capture box over it, and a story line
  * under the screen that tells the whole loop in three beats.
  *
- *   ⌥ Space, drop it.  →  It's kept.  →  Your agent picks it up.
+ *   ⌥⇧ Space, drop it.  →  It's kept.  →  Your agent picks it up.
  *
  * Everything on screen is a pure function of one clock, `time` (ms into the loop): `beatAt`
  * says what the scene looks like at that moment, and a rAF loop advances it. Pausing, jumping
@@ -12,7 +12,7 @@
  *
  * The agent never takes the stage: it shows up as a result, one sky line under your note in
  * pmdr's own list, the next time you look. The capture box is live: click it (or press
- * ⌥ Space) and type, and your thought is the one the agent picks up. Notes dropped with "/" anywhere on the page land here the same way.
+ * ⌥⇧ Space) and type, and your thought is the one the agent picks up. Notes dropped with "/" anywhere on the page land here the same way.
  *
  * The scene runs on its own timer store, so the demo's note coming and going each loop never
  * touches the notes the rest of the page shares.
@@ -30,9 +30,9 @@ const INK = '#EDEDEA'
 const PROJECT = 'Proposal'
 const THOUGHT = 'Call the dentist back'
 
-/** The story line. Amber is you, sky is the agent. d: beat length in ms. phone: one line each, and no ⌥ to press. */
+/** The story line. Amber is you, sky is the agent. d: beat length in ms. phone: one line each, and no keys to press. */
 const BEATS = [
-  { d: 3400, accent: AMBER, text: '⌥ Space, drop it.', parts: ['', '⌥ Space', ', drop it.'], phone: ['', 'Drop it.', ''] },
+  { d: 3400, accent: AMBER, text: '⌥⇧ Space, drop it.', parts: ['', '⌥⇧ Space', ', drop it.'], phone: ['', 'Drop it.', ''] },
   { d: 2600, accent: AMBER, text: 'It’s kept.', parts: ['It’s ', 'kept.', ''] },
   { d: 5000, accent: SKY, text: 'Your agent picks it up.', parts: ['Your agent ', 'picks it up.', ''], phone: ['Agent’s ', 'on it.', ''] },
 ]
@@ -207,17 +207,19 @@ function Walkthrough({ page }) {
     w.jump(1)
   }
 
-  // ⌥ Space, as the story line says, while the hero is on screen.
+  // ⌥⇧ Space, as the story line says, while the hero is on screen. Captures, so it runs before
+  // (and stops) the page-wide capture box, which answers the same keys further down.
   useEffect(() => {
     if (!inView || m) return
     const onKey = (e) => {
-      if (!e.altKey || e.code !== 'Space' || e.metaKey || e.ctrlKey) return
+      if (!e.altKey || !e.shiftKey || e.code !== 'Space' || e.metaKey || e.ctrlKey) return
       if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return
       e.preventDefault()
+      e.stopPropagation()
       goLive()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   })
 
   // Notes dropped with "/" elsewhere on the page land here the same way.
