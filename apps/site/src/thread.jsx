@@ -22,17 +22,23 @@ export const useStacked = () => useMedia('(max-width: 1023px)')
 export const useCompact = () => useMedia('(max-width: 1199px)')
 
 // Where the "reading line" sits. The thread fills up to here and nodes light as they cross it.
+// styles.css has the same line, for browsers that can run the fill as a CSS scroll animation.
 const LINE = '62%'
+const CSS_SCROLL = CSS.supports('animation-timeline: view()')
 
 /**
  * One segment of the spine, owned by a section. Track + scroll-linked fill + nodes.
  * Segments butt up against each other, so together they read as one continuous thread.
+ *
+ * The fill is uncovered, not stretched, so gradient fills keep their shape: a clipping box slides
+ * down as the fill inside slides up by the same amount. Only transforms move, so nothing repaints.
  */
 export function Spine({ nodes = [], fill, track = '#25282e', bg = 'var(--ink)', length, fadeTop, onLit }) {
   const ref = useRef(null)
   const [lit, setLit] = useState(() => nodes.map(() => false))
   const { scrollYProgress } = useScroll({ target: ref, offset: [`start ${LINE}`, `end ${LINE}`] })
-  const clip = useTransform(scrollYProgress, (v) => `inset(0 0 ${(1 - v) * 100}% 0)`)
+  const down = useTransform(scrollYProgress, (v) => `translateY(${(v - 1) * 100}%)`)
+  const up = useTransform(scrollYProgress, (v) => `translateY(${(1 - v) * 100}%)`)
 
   useMotionValueEvent(scrollYProgress, 'change', (v) => {
     const h = ref.current?.offsetHeight ?? 0
@@ -47,8 +53,12 @@ export function Spine({ nodes = [], fill, track = '#25282e', bg = 'var(--ink)', 
 
   return (
     <div ref={ref} className="spine" style={{ height: length, alignSelf: length ? 'start' : 'stretch' }}>
-      <div className="spine-track" style={{ background: track, ...mask }} />
-      <motion.div className="spine-fill" style={{ background: fill, clipPath: clip, ...mask }} />
+      {/* The fade sits on the line alone, so it never touches the nodes. */}
+      <div className="spine-line" style={{ background: track, ...mask }}>
+        <motion.div className="spine-reveal" style={CSS_SCROLL ? undefined : { transform: down }}>
+          <motion.div className="spine-fill" style={{ background: fill, ...(CSS_SCROLL ? null : { transform: up }) }} />
+        </motion.div>
+      </div>
       {nodes.map((n, i) => (
         <Node key={i} {...n} bg={bg} lit={lit[i]} />
       ))}
