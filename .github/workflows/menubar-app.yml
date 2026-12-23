@@ -4,6 +4,10 @@ name: menubar-app
 # releasable, and uploads it as the `pmdr-app` artifact that
 # `pnpm release:pmdr -- --app-artifact <dir>` consumes. release.yml calls it
 # to build the app for a tagged release.
+#
+# Also runs the CLI tests, lint and type checks. They have their own Linux job
+# so they still report when GitHub has no macOS runner free. A release waits
+# for both jobs, because it waits for this whole workflow.
 on:
   push:
     branches: [main]
@@ -12,6 +16,31 @@ on:
   workflow_call:
 
 jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The app-install integration test skips itself here: it needs macOS and
+      # the built app zip, so build-app runs it.
+      - name: Test the CLI
+        run: pnpm --filter @pmdr/cli test
+
+      - name: Lint and typecheck
+        run: |
+          pnpm lint
+          pnpm check-types
+
   build-app:
     runs-on: macos-15
     steps:
@@ -58,12 +87,8 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      # Runs after the zip exists on purpose: the app-install integration test
-      # skips itself unless apps/cli/bundled-app/pmdr-app.zip is there.
-      - name: Test the CLI against the freshly built app
-        run: pnpm --filter @pmdr/cli test
-
-      - name: Lint and typecheck
-        run: |
-          pnpm lint
-          pnpm check-types
+      # Runs after the zip exists on purpose: this test skips itself unless
+      # apps/cli/bundled-app/pmdr-app.zip is there. The rest of the CLI tests
+      # run in the checks job.
+      - name: Test installing the freshly built app
+        run: pnpm --filter @pmdr/cli test app-install-integration
