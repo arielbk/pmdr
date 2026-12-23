@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import { EASE_OUT, Reveal, Spine, useCompact, useMobile, useStacked } from './thread'
+import { EASE_OUT, Reveal, Spine, useCompact, useMobile, usePhone, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
 import { AgentMessage, CaptureField, CaptureOverlay, Check, Handoff, HeroScreen, LetGo, PingStream, TimerPill } from './widgets'
 
@@ -171,6 +171,7 @@ function Hero({ m }) {
   })
   const t = useTimer()
   const stacked = useStacked()
+  const phone = usePhone()
   const tight = useCompact() && !stacked
   const copy = (
     <div style={{ width: m ? '100%' : tight ? 360 : 440, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: m ? 24 : 36 }}>
@@ -197,7 +198,7 @@ function Hero({ m }) {
       <section style={{ padding: m ? '120px 20px 72px' : '152px 48px 120px', display: 'flex', flexDirection: 'column', gap: m ? 48 : 64 }}>
         {copy}
         <HeroScreen />
-        {m && <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>Tap the box to drop your own thought, or a line to jump to it.</p>}
+        {m && <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>{phone ? 'Tap the box and drop your own thought.' : 'Tap the box to drop your own thought, or a line to jump to it.'}</p>}
       </section>
     )
   }

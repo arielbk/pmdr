@@ -13,6 +13,8 @@ function useMedia(q) {
   }, [q])
   return m
 }
+/** A phone held upright: the hero demo runs edge to edge and shows a smaller, closer desktop. */
+export const usePhone = () => useMedia('(max-width: 560px)')
 export const useMobile = () => useMedia('(max-width: 860px)')
 /** The hero goes side by side only when the demo can sit beside the copy at a readable size. */
 export const useStacked = () => useMedia('(max-width: 1023px)')
