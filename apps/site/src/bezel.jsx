@@ -535,7 +535,7 @@ export function CapturePanel({ value, onChange, onSubmit, onCancel, demo, expand
       <div style={{ height: large ? 64 : 48, padding: '0 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
         <CaptureRing />
         {demo ? (
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', fontSize: large ? 17 : 15, whiteSpace: 'pre', overflow: 'hidden', color: value ? INK : '#A1A3AB' }}>
+          <div className={large ? undefined : 'capture-text'} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', fontSize: large ? 17 : 15, whiteSpace: 'pre', overflow: 'hidden', color: value ? INK : '#A1A3AB' }}>
             {value || 'Anything on your mind…'}
             <Caret />
           </div>
