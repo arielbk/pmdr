@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
-import { EASE_OUT, useStacked } from './thread'
+import { EASE_OUT, useMobile, useStacked } from './thread'
 import { NotesWindow, useTimer } from './store'
 import { CapturePanel, FloatingTimer } from './bezel'
 
@@ -133,7 +133,7 @@ const FADES = [1, 1, 0.8, 0.6]
 
 /** The pings arrive once. Click one to let it go; a little later it's back, because they always are. */
 export function PingStream() {
-  const down = useStacked()
+  const m = useMobile()
   const ref = useRef(null)
   const inView = useInView(ref, { amount: 0.4 })
   const reduce = useReducedMotion()
