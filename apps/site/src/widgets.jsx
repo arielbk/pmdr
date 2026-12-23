@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
-import { EASE_OUT, useMobile } from './thread'
+import { EASE_OUT, useMobile, useStacked } from './thread'
 import { NotesWindow, useTimer } from './store'
 import { CapturePanel, FloatingTimer } from './bezel'
 
@@ -350,6 +350,7 @@ export function AgentMessage({ label, children, on = true, delay = 0, style }) {
 
 /** Drop it, it goes to your agent, and by your break it comes back ready. */
 export function Handoff() {
+  const down = useStacked()
   const ref = useRef(null)
   const seen = useInView(ref, { once: true, margin: '0px 0px -20% 0px' })
   const reduce = useReducedMotion()
@@ -369,7 +370,8 @@ export function Handoff() {
   const dot = { position: 'absolute', top: 15, left: 0, width: 6, height: 6, background: 'var(--amber)' }
   return (
     <div ref={ref} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 28 }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+    {/* One row needs a wide window, so below that it runs downwards, the arrow falling from the note's dot. */}
+    <div style={{ display: 'flex', flexDirection: down ? 'column' : 'row', alignItems: down ? 'flex-start' : 'center', gap: down ? 8 : 14 }}>
       <motion.button
         onClick={send}
         whileHover={{ y: -1 }}
@@ -379,8 +381,8 @@ export function Handoff() {
         <span className="dot" style={{ width: 6, height: 6, background: 'var(--amber)' }} />
         Call the dentist back
       </motion.button>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{ position: 'relative', width: 40, height: 36 }}>
+      <div style={{ display: 'flex', flexDirection: down ? 'column' : 'row', alignItems: down ? 'flex-start' : 'center', gap: down ? 8 : 14 }}>
+        <div style={{ position: 'relative', width: 40, height: 36, ...(down && { transform: 'rotate(90deg)', marginLeft: -3 }) }}>
           <svg width="40" height="36" viewBox="0 0 40 36">
             <motion.path d="M0 18 H36 M32 14 L36 18 L32 22" fill="none" stroke="var(--sky)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
               initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }}

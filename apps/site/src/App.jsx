@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import { EASE_OUT, Reveal, Spine, useCompact, useMobile, useStacked } from './thread'
+import { EASE_OUT, Reveal, Spine, useCompact, useMobile, usePhone, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
 import { AgentMessage, CaptureField, CaptureOverlay, Check, Handoff, HeroScreen, LetGo, PingStream, TimerPill } from './widgets'
 
@@ -171,6 +171,7 @@ function Hero({ m }) {
   })
   const t = useTimer()
   const stacked = useStacked()
+  const phone = usePhone()
   const tight = useCompact() && !stacked
   const copy = (
     <div style={{ width: m ? '100%' : tight ? 360 : 440, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: m ? 24 : 36 }}>
@@ -197,7 +198,7 @@ function Hero({ m }) {
       <section style={{ padding: m ? '120px 20px 72px' : '152px 48px 120px', display: 'flex', flexDirection: 'column', gap: m ? 48 : 64 }}>
         {copy}
         <HeroScreen />
-        {m && <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>Tap the box to drop your own thought, or a line to jump to it.</p>}
+        {m && <p style={{ fontSize: 13, color: '#6e7078', marginTop: -32 }}>{phone ? 'Tap the box and drop your own thought.' : 'Tap the box to drop your own thought, or a line to jump to it.'}</p>}
       </section>
     )
   }
@@ -496,10 +497,17 @@ function SetupChat({ m, skill }) {
   const shown = SKILLS.find((k) => k.name === skill)
   return (
     <div ref={ref} style={{ width: m ? '100%' : 440, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Reveal y={10} style={{ alignSelf: 'flex-end', maxWidth: 300, padding: '10px 14px', borderRadius: 16, background: '#22252b', fontSize: 15, lineHeight: '22px' }}>
-        Set up pmdr for me. I’d rather hear about things on my breaks.
+      {/* Named and tinted, so a skim can tell the ask from the answer. */}
+      <Reveal y={10} style={{ alignSelf: 'flex-end', maxWidth: m ? 250 : 280, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+        {/* A skill's example isn't an answer to this, so it steps back while one is showing. */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, opacity: shown ? 0.35 : 1, transition: 'opacity .2s' }}>
+        <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--muted)', paddingRight: 4 }}>You</span>
+        <span style={{ padding: '10px 14px', borderRadius: '16px 16px 4px 16px', background: '#24405a', fontSize: 15, lineHeight: '22px' }}>
+          Set up pmdr for me. I’d rather hear about things on my breaks.
+        </span>
+        </div>
       </Reveal>
-      <AgentMessage on={on} delay={0.5} style={{ maxWidth: 400 }}>
+      <AgentMessage label={shown && !shown.own ? `Your agent · ${shown.name}` : 'Your agent'} on={on} delay={0.5} style={{ maxWidth: 400 }}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div key={shown?.name ?? 'setup'}
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}

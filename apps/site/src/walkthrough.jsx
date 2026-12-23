@@ -19,7 +19,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'motion/react'
-import { EASE_OUT, useMobile, useStacked } from './thread'
+import { EASE_OUT, useMobile, usePhone, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
 import { CapturePanel, MenuBarItem, Popover } from './bezel'
 
@@ -30,11 +30,11 @@ const INK = '#EDEDEA'
 const PROJECT = 'Proposal'
 const THOUGHT = 'Call the dentist back'
 
-/** The story line. Amber is you, sky is the agent. d: beat length in ms. */
+/** The story line. Amber is you, sky is the agent. d: beat length in ms. phone: one line each, and no ⌥ to press. */
 const BEATS = [
-  { d: 3400, accent: AMBER, text: '⌥ Space, drop it.', parts: ['', '⌥ Space', ', drop it.'] },
+  { d: 3400, accent: AMBER, text: '⌥ Space, drop it.', parts: ['', '⌥ Space', ', drop it.'], phone: ['', 'Drop it.', ''] },
   { d: 2600, accent: AMBER, text: 'It’s kept.', parts: ['It’s ', 'kept.', ''] },
-  { d: 5000, accent: SKY, text: 'Your agent picks it up.', parts: ['Your agent ', 'picks it up.', ''] },
+  { d: 5000, accent: SKY, text: 'Your agent picks it up.', parts: ['Your agent ', 'picks it up.', ''], phone: ['Agent’s ', 'on it.', ''] },
 ]
 const START = BEATS.reduce((a, b, i) => [...a, i ? a[i - 1] + BEATS[i - 1].d : 0], [])
 const TOTAL = START.at(-1) + BEATS.at(-1).d
@@ -144,6 +144,7 @@ function useClock() {
 function Walkthrough({ page }) {
   const m = useMobile()
   const stacked = useStacked()
+  const phone = usePhone()
   const reduce = !!useReducedMotion()
   const t = useTimer() // the scene's own timer
   const root = useRef(null)
@@ -232,16 +233,16 @@ function Walkthrough({ page }) {
 
   const height = useFitHeight()
   const screen = (
-    <Screen m={stacked} height={stacked ? 640 : height} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
+    <Screen m={stacked} phone={phone} height={phone ? PHONE.h : stacked ? 640 : height} w={w} beat={beat} menu={menu} setMenu={setMenu} log={log} setLog={setLog}
       live={live} draft={draft} setDraft={setDraft} goLive={goLive} submit={submit} cancel={cancel} kept={kept} />
   )
-  const story = <StoryLine m={m} w={w} jump={jump} />
+  const story = <StoryLine m={m} phone={phone} w={w} jump={jump} />
   const onPointerDownCapture = (e) => { if (!e.target.closest('[data-story]')) hold() }
 
   return (
     <div ref={root} onPointerDownCapture={onPointerDownCapture}
       style={stacked ? { display: 'flex', flexDirection: 'column', gap: m ? 20 : 28, width: '100%', maxWidth: 760 } : { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 28 }}>
-      {stacked ? <Scaled>{screen}</Scaled> : <Fit height={height}>{screen}</Fit>}
+      {phone ? <Bleed>{screen}</Bleed> : stacked ? <Scaled>{screen}</Scaled> : <Fit height={height}>{screen}</Fit>}
       {story}
     </div>
   )
@@ -260,6 +261,27 @@ function Scaled({ children }) {
   return (
     <div ref={outer} style={{ width: '100%', height: 640 * scale, overflow: 'hidden', borderRadius: 16, boxShadow: '0 0 0 1px #23252b', position: 'relative' }}>
       <div style={{ position: 'absolute', left: -20 * scale, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{children}</div>
+    </div>
+  )
+}
+
+/**
+ * On a phone the whole desktop would be too small to read, so it's a smaller one seen closer:
+ * the doc fills it, the box nearly spans it, and it runs past the page's margins to both edges.
+ */
+const PHONE = { w: 520, h: 480, boxX: 20, boxY: 168 }
+function Bleed({ children }) {
+  const outer = useRef(null)
+  const [scale, setScale] = useState(() => window.innerWidth / PHONE.w)
+  useLayoutEffect(() => {
+    const el = outer.current
+    const ro = new ResizeObserver(() => setScale(el.offsetWidth / PHONE.w))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={outer} style={{ marginInline: -20, height: PHONE.h * scale, overflow: 'hidden', boxShadow: '0 -1px #23252b, 0 1px #23252b', position: 'relative' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{children}</div>
     </div>
   )
 }
@@ -305,9 +327,11 @@ function Fit({ height, children }) {
 
 /* ───────────────────────── The desktop ───────────────────────── */
 
-function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, setDraft, goLive, submit, cancel, kept }) {
+function Screen({ m, phone, height, w, beat, menu, setMenu, log, setLog, live, draft, setDraft, goLive, submit, cancel, kept }) {
   const t = useTimer()
   const clock = useClock()
+  const boxX = phone ? PHONE.boxX : BOX_X
+  const boxY = phone ? PHONE.boxY : BOX_Y
   const [nudge, setNudge] = useState(0) // bumps the menu-bar item when a thought lands
   useEffect(() => { setNudge((n) => n + 1) }, [t.count])
   const closeMenu = useCallback(() => setMenu(false), [setMenu])
@@ -328,13 +352,13 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 1, ease: EASE_OUT, delay: 0.15 }}
       style={{
-        position: 'relative', width: m ? 800 : '100%', height, overflow: 'clip',
+        position: 'relative', width: phone ? PHONE.w : m ? 800 : '100%', height, overflow: 'clip',
         borderRadius: m ? 0 : '20px 0 0 20px', boxShadow: m ? 'none' : '0 0 0 1px #23252b',
         backgroundImage: 'radial-gradient(ellipse 120% 90% at 70% 0%, #1e2128 0%, #121418 55%, #0e0f12 100%)',
       }}
     >
       {/* Menu bar */}
-      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 30, zIndex: 6, background: '#0b0c0fcc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `0 ${m ? 40 : 140}px 0 ${m ? 38 : 18}px`, fontSize: 13 }}>
+      <div style={{ position: 'absolute', inset: '0 0 auto 0', height: 30, zIndex: 6, background: '#0b0c0fcc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: phone ? '0 20px' : `0 ${m ? 40 : 140}px 0 ${m ? 38 : 18}px`, fontSize: 13 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
           <Bar w={12} h={12} /> <b style={{ fontWeight: 590 }}>Docs</b> <Bar w={28} /> <Bar w={28} /> <Bar w={34} />
         </div>
@@ -359,7 +383,7 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
         </div>
       </div>
 
-      <Doc w={w} beat={beat} />
+      <Doc w={w} beat={beat} phone={phone} />
 
       {/* The capture box: the demo typing, you, or later, open on today's notes */}
       <AnimatePresence>
@@ -368,7 +392,7 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
             initial={{ opacity: 0 }} animate={{ opacity: 1, scale: 1, transition: { duration: 0.15 } }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14 } }}
             ref={box}
-            style={{ position: 'absolute', left: BOX_X, top: BOX_Y, zIndex: 5 }}>
+            style={{ position: 'absolute', left: boxX, top: boxY, zIndex: 5 }}>
             {live ? (
               <CapturePanel value={draft} onChange={setDraft} onSubmit={submit} onCancel={cancel}
                 expanded={log} onToggle={() => setLog((x) => !x)} />
@@ -385,7 +409,7 @@ function Screen({ m, height, w, beat, menu, setMenu, log, setLog, live, draft, s
         {beat.pill && !live && (
           <motion.div key="kept" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.25 } }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
-            style={{ position: 'absolute', left: BOX_X, top: BOX_Y + 8, zIndex: 5 }}>
+            style={{ position: 'absolute', left: boxX, top: boxY + 8, zIndex: 5 }}>
             <Kept count={t.count} />
           </motion.div>
         )}
@@ -402,20 +426,20 @@ const BOX_Y = 240
 const Bar = ({ w, h = 6, r = 3 }) => <div style={{ width: w, height: h, borderRadius: r, background: '#3a3c42', flexShrink: 0 }} />
 
 /** The proposal being written. Once your thought is kept, the next paragraph grows under a caret. */
-function Doc({ w, beat }) {
+function Doc({ w, beat, phone }) {
   const line = (width, k) => <div key={k} style={{ width: `${width}%`, height: 9, borderRadius: 5, background: '#2a2c32', flexShrink: 0 }} />
   return (
-    <div style={{ position: 'absolute', left: 32, top: 62, width: DOC_W, height: 600, zIndex: 1, background: '#17181c', borderRadius: 12, boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
+    <div style={{ position: 'absolute', ...(phone ? { left: 0, top: 30, width: PHONE.w } : { left: 32, top: 62, width: DOC_W, borderRadius: 12 }), height: 600, zIndex: 1, background: '#17181c', boxShadow: '0 0 0 1px #2a2c32, 0 24px 60px #00000080' }}>
       <div style={{ height: 44, display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', borderBottom: '1px solid #222429' }}>
         <Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} /><Bar w={12} h={12} r={6} />
         <span style={{ flex: 1, textAlign: 'center', color: '#8a8c93', fontSize: 13, fontFamily: 'Inter, system-ui' }}>{PROJECT}</span>
       </div>
-      <div style={{ padding: '48px 96px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ padding: phone ? '32px 36px' : '48px 96px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <p style={{ fontSize: 26, lineHeight: '32px', fontWeight: 600, fontFamily: 'Inter, system-ui', color: INK }}>{PROJECT}</p>
         <div style={{ height: 8 }} />
         {[100, 94, 98, 60].map(line)}
         <div style={{ height: 14 }} />
-        {[97, 91, 99, 42].map(line)}
+        {(phone ? [97, 42] : [97, 91, 99, 42]).map(line)}
         <motion.div initial={false} animate={{ opacity: beat.para ? 1 : 0 }} transition={{ duration: 0.3, ease: EASE_OUT }}
           style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
           {PARA.lines.map((width, li) => <DocLine key={li} li={li} width={width} w={w} caret={beat.writing === li} />)}
@@ -478,7 +502,7 @@ function Track({ w, i, current }) {
 }
 
 /** All three beats, always on one line, so arriving mid-loop you still read the whole story. */
-function StoryLine({ m, w, jump }) {
+function StoryLine({ m, phone, w, jump }) {
   const cur = w.beat.i
   return (
     <div data-story role="group" aria-label="The loop, in three beats"
@@ -487,10 +511,11 @@ function StoryLine({ m, w, jump }) {
         : { display: 'flex', flexWrap: 'wrap', gap: '16px 28px', paddingLeft: 4 }}>
       {BEATS.map((b, i) => {
         const current = i === cur
-        const [pre, acc, post] = b.parts
+        const parts = (phone && b.phone) || b.parts
+        const [pre, acc, post] = parts
         return (
           <button key={i} className={`story-beat${current ? ' is-current' : ''}`} onClick={() => jump(i)}
-            aria-current={current ? 'step' : undefined} aria-label={b.text}
+            aria-current={current ? 'step' : undefined} aria-label={parts.join('')}
             style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: m ? 8 : 10, textAlign: 'left' }}>
             <span className="story-label" style={{ fontSize: m ? 15 : 20, lineHeight: m ? '20px' : '28px', textWrap: 'balance' }}>
               {pre}<span style={{ color: current ? b.accent : undefined, transition: 'color .2s ease-out' }}>{acc}</span>{post}
