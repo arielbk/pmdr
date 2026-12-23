@@ -29,13 +29,17 @@ From the pmdr repo, one skill at a time:
 npx -y skills add arielbk/pmdr -g -s <skill-name> -y
 ```
 
-Install only what they said yes to.
+Install only what they said yes to. This needs git. If it's missing, ask the user to install it first (on macOS, `xcode-select --install`).
 
 ## 4. Start it or schedule it
 
 **`watch-my-notes`, following along:** start it now, in this session, as that skill describes. It needs `pmdr watch`, which older CLIs don't have: they exit with `Unknown command watch`. If so, offer to update (`npm install -g @pmdr/cli@latest`), and if it still isn't there, use the hourly check for now. Tell the user it stops when this session closes, and that saying "watch my notes" in a new one picks up where it left off.
 
-**Everything else, on a schedule:** use whatever your agent offers for recurring work: a cron job, a scheduled task, a `/loop`, a background agent. Set up each chosen skill at the cadence the user picked. If your agent can't run anything on a schedule, say so and offer the manual version ("say 'plan my day' each morning").
+**Everything else, on a schedule:** use whatever your agent offers for recurring work: a cron job, a scheduled task, a `/loop`, a background agent. Set up each chosen skill at the cadence the user picked.
+
+The job has to run on this computer. An agent scheduled in the cloud can't see the `pmdr` command or its data, so don't use one here. Once a job is set up, run it once the way the schedule will and check that it worked. Tell the user that a run with nobody watching can stall on a permission prompt, and offer to allow the commands it needs ahead of time.
+
+If your agent can't run anything on a schedule, say so and offer the manual version ("say 'plan my day' each morning").
 
 ## 5. Make it theirs
 

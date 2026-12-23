@@ -21,13 +21,13 @@ npx skills add arielbk/pmdr
 ```
 
 `pmdr-cli` documents the non-interactive contract an agent needs and would
-otherwise get wrong: `--json` on every read command, `--project NAME --no-interactive` on
+otherwise get wrong: `--json` on every read command, `--project NAME --detach` on
 `start`, the inclusive date semantics of `pmdr log`, the `pmdr watch` stream, and
 how to back-date a session someone started before they thought to time it.
 
 `pmdr setup` offers to install it for you, along with
-[`set-up-pmdr`](skills/set-up-pmdr/SKILL.md), but only when there is already an
-agent directory on the machine to install them into.
+[`set-up-pmdr`](skills/set-up-pmdr/SKILL.md), when it finds Claude Code, Codex or
+a `~/.agents` directory. For any other agent it prints the command above.
 
 **Keep them in step with the CLI.** The skills are pinned to the commit they were
 fetched from, so upgrading `@pmdr/cli` does not update them — and a stale

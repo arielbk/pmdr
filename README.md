@@ -31,7 +31,7 @@ pmdr setup
 
 pmdr is free and MIT-licensed.
 
-**Requirements:** Node 18+. The menubar app needs macOS 14 or later.
+**Requirements:** Node 20.12+. The menubar app needs macOS 14 or later. Installing the agent skills needs git (on macOS, `xcode-select --install`), and the installer asks for Node 22.20+.
 
 ## For agents
 
@@ -72,7 +72,7 @@ Two ways to plug in:
 - **End of day.** `pmdr log --json --from 2026-12-19` returns every session and note in the range (inclusive, `YYYY-MM-DD`).
 - **As it happens.** `pmdr watch --json` prints a line for each note as it lands, and one when your break begins, so a background agent can get things ready while you focus and hand them over when you stop.
 
-The skill is pinned to the commit it was fetched from, so run `npx skills update pmdr-cli` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
+The skills are pinned to the commit they were fetched from, so run `npx skills update pmdr-cli set-up-pmdr` after upgrading the CLI. A stale skill will confidently describe commands that no longer exist.
 
 ## The menubar app
 
@@ -133,7 +133,7 @@ Bare `pmdr` does the most useful of three things:
 
 "Set up" means any of a completed `pmdr setup`, a `config.json`, a project, or a session you have run before, so an upgrade never drops an existing install back into onboarding.
 
-Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start the session, print one line pointing at `pmdr status --json`, and exit instead of holding the pipe open. `pmdr setup` is the only command that needs an interactive terminal; without one it prints the non-interactive equivalents (`pmdr app install`, `pmdr app login --enable`, `npx skills add arielbk/pmdr`).
+Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start the session, print one line pointing at `pmdr status --json`, and exit instead of holding the pipe open. `pmdr setup` is the only command that needs an interactive terminal; without one it prints the non-interactive equivalents (`pmdr app install`, `pmdr app login --enable`, `npx -y skills add arielbk/pmdr -g -s pmdr-cli set-up-pmdr -y`).
 
 `pmdr serve` listens on port `7777` by default (`--port` to change it). Open `http://<machine-name>.local:<port>` from another device on the same network to see the live status.
 
@@ -171,7 +171,7 @@ Everything is per-user, so nothing needs `sudo`. `pmdr app install` is idempoten
 ```sh
 npm install -g @pmdr/cli@latest
 pmdr app install          # move the menubar app to the version the CLI ships
-npx skills update pmdr-cli
+npx skills update pmdr-cli set-up-pmdr
 ```
 
 Coming from `@arielbk/pmdr` (0.4.0 and earlier)? The package moved. Swap it once; your state in `~/.local/state/pmdr/` stays where it is:
