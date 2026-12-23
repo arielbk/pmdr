@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { EASE_OUT, Reveal, Spine, useCompact, useMobile, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
@@ -422,35 +422,70 @@ function Insight({ m }) {
 
 /* ───────────────────────── Toolkit ───────────────────────── */
 
-// Placeholder skills. Hovering one shows what your agent would bring you with it.
+// The skills in /skills, in plain words. Picking one shows what your agent would bring you with it.
 const SKILLS = [
   { name: 'Watch my notes', does: 'Gets what it can ready while you focus.', reply: 'You wondered if you’d replied to Sam. You hadn’t. A draft is waiting for your break.' },
-  { name: 'Plan my day', does: 'Turns yesterday’s notes into this morning.', reply: 'Call the dentist when they open at 9:00, then the proposal from 9:30.' },
-  { name: 'Spot my patterns', does: 'Reads the weeks, not just the day.', reply: 'Third errand that came up during the proposal this week. Batch them on Friday?' },
-  { name: 'Yours', does: 'Tell your agent how you work. It writes one.', reply: 'Tell me how you want notes like this handled and I’ll write the skill.', own: true },
+  { name: 'Plan my day', does: 'Turns your notes into today’s plan.', reply: 'Call the dentist when they open at 9:00, then the proposal from 9:30.' },
+  { name: 'Spot my patterns', does: 'A weekly look at what to change.', reply: 'Most of what interrupts you is Slack. Try checking it once, at 14:00, on a break.' },
+  { name: 'Yours', does: 'Describe it, and your agent writes it.', reply: 'Tell me how you want notes like this handled and I’ll write the skill.', own: true },
 ]
 
+/**
+ * On desktop, pointing at a skill swaps the chat beside the list. On phones there is no
+ * beside, so a tap opens the example under the skill itself.
+ */
 function SkillList({ m, skill, setSkill }) {
   return (
     <Reveal delay={0.15} y={8} style={{ width: '100%', maxWidth: 500, paddingTop: 12 }}>
-      <div onMouseLeave={() => setSkill(null)}>
-        {SKILLS.map((k) => (
+      <div onMouseLeave={m ? undefined : () => setSkill(null)}>
+        {SKILLS.map((k) => m ? (
+          <SkillDisclosure key={k.name} k={k} open={skill === k.name}
+            toggle={() => setSkill((s) => (s === k.name ? null : k.name))} />
+        ) : (
           <button
             key={k.name}
             className="skill-row"
             onMouseEnter={() => setSkill(k.name)}
             onFocus={() => setSkill(k.name)}
-            onClick={() => setSkill((s) => (s === k.name ? null : k.name))}
+            onClick={() => setSkill(k.name)}
             data-on={skill === k.name || undefined}
-            // On phones the name sits over its line, so the description gets the full width.
-            style={m ? { flexDirection: 'column', alignItems: 'flex-start', gap: 2 } : undefined}
           >
-            <span style={{ width: m ? 'auto' : 150, flexShrink: 0, fontSize: 15, lineHeight: '20px', color: k.own ? AMBER : SKY }}>{k.name}</span>
+            <span style={{ width: 150, flexShrink: 0, fontSize: 15, lineHeight: '20px', color: k.own ? AMBER : SKY }}>{k.name}</span>
             <span style={{ fontSize: 14, lineHeight: '20px', color: 'var(--muted)' }}>{k.does}</span>
           </button>
         ))}
       </div>
     </Reveal>
+  )
+}
+
+function SkillDisclosure({ k, open, toggle }) {
+  const id = useId()
+  return (
+    <div className="skill-item">
+      <button onClick={toggle} aria-expanded={open} aria-controls={id}
+        style={{ display: 'flex', alignItems: 'center', gap: 16, width: '100%', textAlign: 'left', padding: '14px 0' }}>
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ fontSize: 16, lineHeight: '22px', color: k.own ? AMBER : SKY }}>{k.name}</span>
+          <span style={{ fontSize: 15, lineHeight: '20px', color: 'var(--muted)' }}>{k.does}</span>
+        </span>
+        <motion.svg width="14" height="14" viewBox="0 0 14 14" aria-hidden style={{ flexShrink: 0, color: 'var(--muted)' }}
+          initial={false} animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
+          <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </motion.svg>
+      </button>
+      <div id={id}>
+        <AnimatePresence initial={false}>
+          {open && (
+            <motion.div style={{ overflow: 'hidden' }}
+              initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.28, ease: EASE_OUT }}>
+              <p style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 12, background: '#1c1f25', fontSize: 15, lineHeight: '22px' }}>{k.reply}</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   )
 }
 
@@ -494,7 +529,7 @@ function Toolkit({ m }) {
   )
   const intro = (
     <Reveal as="p" delay={0.1} y={8} className="body" style={{ maxWidth: 420 }}>
-      pmdr comes with agent skills. Ask once, and it picks the ones that fit your day.
+      pmdr comes with skills for your agent. It asks how you work, then sets up the ones that fit.
     </Reveal>
   )
   const list = <SkillList m={m} skill={skill} setSkill={setSkill} />
@@ -502,7 +537,7 @@ function Toolkit({ m }) {
   if (m) {
     return (
       <MRow pt={112} pb={112} spine={spine([{ kind: 'ring', top: 122, size: 20, color: SKY }])}>
-        {h2}{intro}{list}<div style={{ height: 24 }} /><SetupChat m skill={skill} />
+        {h2}{intro}<div style={{ height: 4 }} /><SetupChat m />{list}
       </MRow>
     )
   }
@@ -563,7 +598,7 @@ function NpmPill() {
  * For people without Node: the signed Mac download isn't out yet, so take an email and
  * send one note when it is. Posts to the Worker at /api/waitlist.
  */
-function Waitlist() {
+function Waitlist({ m }) {
   const [email, setEmail] = useState('')
   const [state, setState] = useState('idle') // idle | sending | done | error
   const submit = async (e) => {
@@ -585,7 +620,7 @@ function Waitlist() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 420 }}>
       <p style={{ fontSize: 15, lineHeight: '22px', color: 'var(--muted)' }}>
-        Not a terminal person? A Mac download is on the way.
+        {m ? 'A Mac download is on the way.' : 'Not a terminal person? A Mac download is on the way.'}
       </p>
       <AnimatePresence mode="popLayout" initial={false}>
         {state === 'done' ? (
@@ -622,20 +657,23 @@ function Close({ m }) {
       Have the idea.<br /><LetGo className="amber" text="Let it go." />
     </Reveal>
   )
+  const install = (
+    <Reveal delay={0.18} y={6} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+      {m && <p style={{ fontSize: 15, lineHeight: '22px', color: 'var(--muted)' }}>Or, at your computer, install it now:</p>}
+      <NpmPill />
+      <p style={{ color: 'var(--faint)', fontSize: 14, lineHeight: '20px' }}>
+        Free. Menu bar app for macOS 14+, CLI anywhere Node 18+ runs.
+      </p>
+    </Reveal>
+  )
+  const waitlist = <Reveal delay={0.24} y={4} style={{ paddingTop: m ? 0 : 12 }}><Waitlist m={m} /></Reveal>
   const rest = (
     <>
       <Reveal as="p" delay={0.1} y={8} style={{ fontSize: m ? 17 : 18, lineHeight: '28px', color: 'var(--muted)', maxWidth: 400 }}>
         Drop it and get back to work. pmdr keeps the rest.
       </Reveal>
-      <Reveal delay={0.18} y={6} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
-        <NpmPill />
-        <p style={{ color: 'var(--faint)', fontSize: 14, lineHeight: '20px' }}>
-          Free. Menu bar app for macOS 14+, CLI anywhere Node 18+ runs.
-        </p>
-      </Reveal>
-      <Reveal delay={0.24} y={4} style={{ paddingTop: 12 }}>
-        <Waitlist />
-      </Reveal>
+      {/* Nobody runs npm on a phone, so there the email comes first. */}
+      {m ? <>{waitlist}{install}</> : <>{install}{waitlist}</>}
     </>
   )
   if (m) {
