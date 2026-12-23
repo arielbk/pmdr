@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { spawn } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -89,4 +90,26 @@ describe("an expired focus block is logged once", () => {
     expect(store.readCompletions()).toHaveLength(1);
     expect(existsSync(lock)).toBe(false);
   });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "and a finished break still reads where the state directory is read-only",
+    () => {
+      const now = Date.now();
+      store.writeState({
+        startedAt: now - 61_000,
+        durationMs: 60_000,
+        pausedAt: null,
+        accumulatedPauseMs: 0,
+        project: "Work",
+        phase: "break",
+        id: "sandboxed",
+      });
+      chmodSync(stateDir, 0o555);
+      try {
+        expect(() => store.advancePhaseIfExpired(now)).not.toThrow();
+      } finally {
+        chmodSync(stateDir, 0o755);
+      }
+    },
+  );
 });
