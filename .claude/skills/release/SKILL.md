@@ -1,6 +1,8 @@
 ---
 name: release
 description: Cut a new release of @pmdr/cli — stamp the version, publish to npm, tag, and create the GitHub release. Use when the user says "create a release", "cut a release", "release pmdr", "publish a new version", or "bump and publish". Maintainer-only; this repo's release flow lives in apps/cli/src/release.ts.
+metadata:
+  internal: true
 ---
 
 # Release @pmdr/cli
