@@ -150,6 +150,10 @@ input { font: inherit; color: inherit; background: none; border: 0; outline: non
 .skill-row:last-child { padding-bottom: 0; }
 .skill-row:focus-visible { outline: 1px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
 
+/* The same list on phones, where each skill opens in place. */
+.skill-item + .skill-item { border-top: 1px solid #22252b; }
+.skill-item button:focus-visible { outline: 1px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
+
 .npm-pill {
   display: inline-flex; align-items: center; gap: 12px;
   padding: 13px 16px 13px 20px; border-radius: 999px;
