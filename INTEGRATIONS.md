@@ -7,8 +7,8 @@ integration needs to draw a drift-free countdown is in it.
 
 ## Coding agents
 
-This repo ships an [agent skill](https://github.com/vercel-labs/skills) at
-[`skills/pmdr-cli/`](skills/pmdr-cli/SKILL.md) that teaches Claude Code (and any
+This repo ships [agent skills](https://github.com/vercel-labs/skills). The one at
+[`skills/pmdr-cli/`](skills/pmdr-cli/SKILL.md) teaches Claude Code (and any
 other agent that reads `SKILL.md` files) to drive the timer for you — "start a
 pomodoro on the billing bug", "what did I get done last week".
 
@@ -16,21 +16,22 @@ pomodoro on the billing bug", "what did I get done last week".
 npx skills add arielbk/pmdr
 ```
 
-It documents the non-interactive contract an agent needs and would otherwise get
-wrong: `--json` on every read command, `--project NAME --no-interactive` on
+`pmdr-cli` documents the non-interactive contract an agent needs and would
+otherwise get wrong: `--json` on every read command, `--project NAME --no-interactive` on
 `start`, the inclusive date semantics of `pmdr log`, and how to back-date a
 session someone started before they thought to time it.
 
-`pmdr setup` offers to install it for you, but only when there is already an
-agent directory on the machine to install it into.
+`pmdr setup` offers to install it for you, along with
+[`set-up-pmdr`](skills/set-up-pmdr/SKILL.md), but only when there is already an
+agent directory on the machine to install them into.
 
-**Keep it in step with the CLI.** The skill is pinned to the commit it was
-fetched from, so upgrading `@pmdr/cli` does not update it — and a stale
+**Keep them in step with the CLI.** The skills are pinned to the commit they were
+fetched from, so upgrading `@pmdr/cli` does not update them — and a stale
 skill will confidently tell an agent about commands that no longer exist. After
 a CLI upgrade:
 
 ```sh
-npx skills update pmdr-cli
+npx skills update pmdr-cli set-up-pmdr
 ```
 
 ## tmux
