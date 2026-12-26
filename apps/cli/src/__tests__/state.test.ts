@@ -454,6 +454,7 @@ describe("advancePhaseIfExpired", () => {
           dailyGoal: 8,
           focusEndSound: "Glass",
           breakEndSound: "Submarine",
+          updateCheck: true,
         }),
       },
     });
@@ -647,6 +648,7 @@ describe("daily cadence", () => {
           dailyGoal: 8,
           focusEndSound: "Glass",
           breakEndSound: "Submarine",
+          updateCheck: true,
         }),
       },
     });

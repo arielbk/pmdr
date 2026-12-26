@@ -37,6 +37,7 @@ describe("config read", () => {
       dailyGoal: 8,
       focusEndSound: "Glass",
       breakEndSound: "Submarine",
+      updateCheck: true,
     });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -57,6 +58,7 @@ describe("config read", () => {
       dailyGoal: 8,
       focusEndSound: "Ping",
       breakEndSound: "Submarine",
+      updateCheck: true,
     });
     expect(warn).not.toHaveBeenCalled();
   });
@@ -73,6 +75,7 @@ describe("config read", () => {
       dailyGoal: 8,
       focusEndSound: "Glass",
       breakEndSound: "Submarine",
+      updateCheck: true,
     });
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("Ignoring malformed config"),
@@ -103,6 +106,7 @@ describe("config read", () => {
       dailyGoal: 8,
       focusEndSound: "Glass",
       breakEndSound: "Ping",
+      updateCheck: true,
     });
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("Invalid config value for focusMinutes"),
@@ -134,6 +138,7 @@ describe("config command reads", () => {
           dailyGoal: 8,
           focusEndSound: "Glass",
           breakEndSound: "Submarine",
+          updateCheck: true,
         }),
       },
       stdout: (text) => writes.push(text),
@@ -147,6 +152,7 @@ describe("config command reads", () => {
       dailyGoal: 8,
       focusEndSound: "Glass",
       breakEndSound: "Submarine",
+      updateCheck: true,
     });
   });
 
@@ -164,6 +170,7 @@ describe("config command reads", () => {
           dailyGoal: 8,
           focusEndSound: "Glass",
           breakEndSound: "Submarine",
+          updateCheck: true,
         }),
       },
       stdout: (text) => writes.push(text),
@@ -283,5 +290,32 @@ describe("config command writes", () => {
       focusMinutes: 25,
       shortBreakMinutes: 10,
     });
+  });
+});
+
+describe("the updateCheck switch", () => {
+  const freshDir = () => mkdtempSync(join(tmpdir(), "pmdr-config-test-"));
+
+  it("accepts on/off and true/false, and stores a boolean", () => {
+    const dir = freshDir();
+    const config = createConfigModule(dir);
+    for (const [value, expected] of [
+      ["off", false],
+      ["on", true],
+      ["false", false],
+      ["true", true],
+    ] as const) {
+      config.setConfigValue("updateCheck", value);
+      expect(config.readEffectiveConfig().updateCheck).toBe(expected);
+      expect(
+        JSON.parse(readFileSync(join(dir, "config.json"), "utf8")).updateCheck,
+      ).toBe(expected);
+    }
+  });
+
+  it("rejects anything else", () => {
+    expect(() =>
+      createConfigModule(freshDir()).setConfigValue("updateCheck", "maybe"),
+    ).toThrow("use on or off");
   });
 });

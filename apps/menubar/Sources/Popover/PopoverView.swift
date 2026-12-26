@@ -19,6 +19,7 @@ struct PopoverView: View {
 
     @State private var isAddingProject = false
     @State private var newProjectName = ""
+    @State private var copiedUpdateCommand: String?
     @FocusState private var isNewProjectFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -48,6 +49,10 @@ struct PopoverView: View {
                 .buttonStyle(.plain)
                 .help(message)
             }
+            if let update = model.availableUpdate {
+                updateRow(update)
+                    .transition(.reveal(reduceMotion: reduceMotion))
+            }
             links
         }
         .font(.system(size: 13))
@@ -63,6 +68,7 @@ struct PopoverView: View {
         .environment(\.colorScheme, .dark)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: isAddingProject)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.lastError)
+        .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.availableUpdate)
     }
 
     // MARK: Header
@@ -298,6 +304,27 @@ struct PopoverView: View {
             .foregroundStyle(.secondary)
             .accessibilityLabel("Dismiss error")
         }
+    }
+
+    // MARK: Update
+
+    /// pmdr updates through npm, so the most this can do is hand over the command.
+    private func updateRow(_ update: AvailableUpdate) -> some View {
+        let copied = copiedUpdateCommand == update.command
+        return HStack(spacing: Spacing.sm) {
+            Text(copied ? "Copied. Paste it in a terminal." : "pmdr \(update.version) is available")
+                .foregroundStyle(secondaryInk)
+            Spacer(minLength: 0)
+            Button(copied ? "Copy again" : "Copy command") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(update.command, forType: .string)
+                copiedUpdateCommand = update.command
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Bezel.ink)
+            .help(update.command)
+        }
+        .lineLimit(1)
     }
 
     // MARK: Links

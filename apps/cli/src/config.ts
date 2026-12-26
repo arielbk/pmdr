@@ -16,6 +16,8 @@ export interface PmdrConfig {
   dailyGoal: number;
   focusEndSound: string;
   breakEndSound: string;
+  /** Whether pmdr may check for updates. See `update-check.ts`. */
+  updateCheck: boolean;
 }
 
 export const DEFAULT_CONFIG: PmdrConfig = {
@@ -26,6 +28,7 @@ export const DEFAULT_CONFIG: PmdrConfig = {
   dailyGoal: 8,
   focusEndSound: "Glass",
   breakEndSound: "Submarine",
+  updateCheck: true,
 };
 
 const NUMBER_KEYS = [
@@ -36,9 +39,11 @@ const NUMBER_KEYS = [
   "dailyGoal",
 ] as const;
 const SOUND_KEYS = ["focusEndSound", "breakEndSound"] as const;
+const SWITCH_KEYS = ["updateCheck"] as const;
 type NumberKey = (typeof NUMBER_KEYS)[number];
 type SoundKey = (typeof SOUND_KEYS)[number];
-type ConfigKey = NumberKey | SoundKey;
+type SwitchKey = (typeof SWITCH_KEYS)[number];
+type ConfigKey = NumberKey | SoundKey | SwitchKey;
 
 const KNOWN_SOUND_NAMES = new Set([
   "Basso",
@@ -65,6 +70,16 @@ function isSoundKey(key: string): key is SoundKey {
   return (SOUND_KEYS as readonly string[]).includes(key);
 }
 
+function isSwitchKey(key: string): key is SwitchKey {
+  return (SWITCH_KEYS as readonly string[]).includes(key);
+}
+
+function parseSwitch(value: unknown): boolean | undefined {
+  if (value === true || value === "on" || value === "true") return true;
+  if (value === false || value === "off" || value === "false") return false;
+  return undefined;
+}
+
 function parseConfigValue(
   key: ConfigKey,
   value: unknown,
@@ -81,6 +96,12 @@ function parseConfigValue(
       return parsed;
     }
     throw new Error(`Invalid config value for ${key}: ${value}`);
+  }
+
+  if (isSwitchKey(key)) {
+    const parsed = parseSwitch(value);
+    if (parsed !== undefined) return parsed;
+    throw new Error(`Invalid config value for ${key}: ${value} (use on or off)`);
   }
 
   if (typeof value === "string" && KNOWN_SOUND_NAMES.has(value)) {
@@ -155,11 +176,23 @@ export function createConfigModule(configDir: string = defaultConfigDir()) {
       }
     }
 
+    for (const key of SWITCH_KEYS) {
+      const value = raw[key];
+      if (value === undefined) continue;
+      if (typeof value === "boolean") {
+        config[key] = value;
+      } else {
+        // The check itself also treats anything but `true` as off.
+        console.warn(`Invalid config value for ${key}; treating it as off.`);
+        config[key] = false;
+      }
+    }
+
     return config;
   }
 
   function setConfigValue(key: string, rawValue: string): void {
-    if (!isNumberKey(key) && !isSoundKey(key)) {
+    if (!isNumberKey(key) && !isSoundKey(key) && !isSwitchKey(key)) {
       throw new Error(`Unknown config key: ${key}`);
     }
 
