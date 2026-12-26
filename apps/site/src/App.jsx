@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { EASE_OUT, Reveal, Spine, useCompact, useMobile, usePhone, useStacked } from './thread'
 import { TimerProvider, useTimer } from './store'
+import { track } from './analytics'
 import { AgentMessage, CaptureField, CaptureOverlay, Check, Handoff, HeroScreen, LetGo, PingStream, TimerPill } from './widgets'
 
 const AMBER = '#F0B34A'
@@ -147,7 +148,7 @@ function Nav({ m }) {
       <div className="nav-links">
         {!m && <a href="#how" style={{ color: linkColor('how') }} aria-current={active === 'how' ? 'location' : undefined}>How it works</a>}
         {!m && <a href="#agent" style={{ color: linkColor('agent') }} aria-current={active === 'agent' ? 'location' : undefined}>Your agent</a>}
-        {!m && <a href={DOCS} style={{ color: onBand ? '#8A8C93' : undefined }}>Docs</a>}
+        {!m && <a href={DOCS} onClick={() => track('docs_opened')} style={{ color: onBand ? '#8A8C93' : undefined }}>Docs</a>}
         <motion.a href="#get" className="pill-btn" whileTap={{ scale: 0.97 }}
           animate={{ backgroundColor: scrolled ? '#F0B34A' : '#22242a', color: scrolled ? '#101216' : '#ededea' }}
           transition={{ duration: 0.3, ease: EASE_OUT }}
@@ -559,6 +560,7 @@ function Toolkit({ m }) {
 
 const NPM = 'npm i -g @pmdr/cli && pmdr setup'
 const DOCS = 'https://github.com/arielbk/pmdr#readme'
+const ANALYTICS = 'https://github.com/arielbk/pmdr/blob/main/apps/site/src/analytics.js'
 
 function NpmPill() {
   const [copied, setCopied] = useState(false)
@@ -570,7 +572,7 @@ function NpmPill() {
   return (
     <motion.button
       className="npm-pill mono"
-      onClick={() => navigator.clipboard?.writeText(NPM).then(() => setCopied(true), () => {})}
+      onClick={() => navigator.clipboard?.writeText(NPM).then(() => { setCopied(true); track('install_command_copied') }, () => {})}
       whileTap={{ scale: 0.97 }}
       aria-label={`Copy ${NPM}`}
     >
@@ -618,6 +620,7 @@ function Waitlist({ m }) {
         body: JSON.stringify({ email, website }),
       })
       setState(res.ok ? 'done' : 'error')
+      if (res.ok && !website) track('waitlist_joined')
     } catch {
       setState('error')
     }
@@ -679,6 +682,9 @@ function Close({ m }) {
       </Reveal>
       {/* Nobody runs npm on a phone, so there the email comes first. */}
       {m ? <>{waitlist}{install}</> : <>{install}{waitlist}</>}
+      <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--faint)', paddingTop: 12 }}>
+        This page counts visits anonymously, without cookies. <a href={ANALYTICS} style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>See what’s measured</a>
+      </p>
     </>
   )
   if (m) {
