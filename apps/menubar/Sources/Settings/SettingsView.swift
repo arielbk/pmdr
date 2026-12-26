@@ -66,7 +66,7 @@ struct SettingsView: View {
                 model.restoreDefaults()
             }
         } message: {
-            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks turn off. \(SettingsModel.loginItemTitle) is left as it is. Changes apply immediately.")
+            Text("Timer lengths, sounds and keyboard shortcuts return to their defaults. Automatic breaks turn off. \(SettingsModel.loginItemTitle) and \(SettingsModel.updateCheckTitle) are left as they are. Changes apply immediately.")
         }
     }
 
@@ -169,6 +169,14 @@ struct SettingsView: View {
                         set: { model.setLaunchAtLogin($0) }
                     ))
                 }
+                SettingsRow(SettingsModel.updateCheckTitle,
+                            detail: "Once a day, and counted anonymously", divided: true) {
+                    settingsSwitch(SettingsModel.updateCheckTitle, isOn: Binding(
+                        get: { model.values.updateCheck },
+                        set: { model.setUpdateCheck($0) }
+                    ))
+                }
+                .help("Sends the pmdr version, that this is a Mac, and whether it's the first check this week or month. Nothing that identifies you.")
             }
             VStack(alignment: .leading, spacing: 10) {
                 Text("Sounds")
