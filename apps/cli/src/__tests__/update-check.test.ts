@@ -1,3 +1,5 @@
+import type { AppInstallState } from "../app-status.js";
+import { detectCliInstall, type CliInstall } from "../cli-install.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,11 +7,11 @@ import { describe, expect, it } from "vitest";
 import {
   checkForUpdate,
   createUpdateCheckStore,
+  findUpdate,
   firstChecks,
   isCheckDue,
   isUpdateCheckEnabled,
   planCommandStart,
-  updateNotice,
   type UpdateCheckState,
 } from "../update-check.js";
 
@@ -190,18 +192,18 @@ describe("what a command does as it starts", () => {
       now: NOW,
       ...overrides,
     });
-  const nothing = { tell: false, notice: null, check: false };
+  const nothing = { tell: false, notice: false, compareApp: false, check: false };
 
   it("tells first, and does not check on that same command", () => {
     expect(plan({ state: {} })).toEqual({ ...nothing, tell: true });
   });
 
   it("mentions a newer version once a day", () => {
-    expect(plan().notice).toBe("0.8.0");
+    expect(plan().notice).toBe(true);
     expect(
       plan({ state: { toldAt: 1, latest: "0.8.0", noticedOn: "2026-12-26" } }).notice,
-    ).toBeNull();
-    expect(plan({ current: "0.8.0" }).notice).toBeNull();
+    ).toBe(false);
+    expect(plan({ current: "0.8.0" }).notice).toBe(false);
   });
 
   it("does nothing for scripts, agents, --json, help or when off", () => {
@@ -211,9 +213,78 @@ describe("what a command does as it starts", () => {
       expect(plan({ rawArgs: ["status", flag] })).toEqual(nothing);
     }
   });
+
+  it("compares the app with the CLI once a day, but not in app commands", () => {
+    expect(plan().compareApp).toBe(true);
+    expect(plan({ rawArgs: [] }).compareApp).toBe(true);
+    expect(plan({ rawArgs: ["app", "install"] }).compareApp).toBe(false);
+    expect(
+      plan({ state: { toldAt: 1, appComparedOn: "2026-12-26" } }).compareApp,
+    ).toBe(false);
+  });
+
+  it("stays quiet in the commands that do the checking themselves", () => {
+    expect(plan({ rawArgs: ["update"] })).toEqual(nothing);
+    expect(plan({ rawArgs: ["update-check"] })).toEqual(nothing);
+  });
 });
 
-it("only suggests updating the menubar app when it is installed", () => {
-  expect(updateNotice("0.8.0", "0.7.0", true)).toContain("&& pmdr app install");
-  expect(updateNotice("0.8.0", "0.7.0", false)).not.toContain("app install");
+describe("what there is to update", () => {
+  const npm = detectCliInstall({
+    root: "/n/lib/node_modules/@pmdr/cli",
+    entry: "/n/bin/pmdr",
+    exists: () => true,
+    writable: () => true,
+  });
+  const unknown: CliInstall = { kind: "unknown", manualCommand: "npm i" };
+  const linked: CliInstall = { kind: "linked", root: "/repo" };
+  const app = (install: AppInstallState["install"]): AppInstallState => ({
+    install,
+    installedVersion: install === "absent" ? null : "0.3.2",
+    installedPath: null,
+    bundledVersion: "0.7.0",
+    bundledReason: null,
+  });
+  const find = (overrides: Partial<Parameters<typeof findUpdate>[0]> = {}) =>
+    findUpdate({
+      current: "0.7.0",
+      latest: "0.8.0",
+      install: npm,
+      app: app("current"),
+      ...overrides,
+    });
+
+  it("offers `pmdr update` for a newer CLI", () => {
+    expect(find()).toMatchObject({
+      version: "0.8.0",
+      command: "pmdr update",
+      automatic: true,
+    });
+    expect(find({ latest: "0.7.0" })).toBeNull();
+    expect(find({ latest: null, app: null })).toBeNull();
+  });
+
+  it("notices when only the app is behind, even before the first check", () => {
+    for (const latest of ["0.7.0", null]) {
+      const update = find({ latest, app: app("stale") });
+      expect(update).toMatchObject({ version: "0.7.0", command: "pmdr update" });
+      expect(update?.notice).toContain("still 0.3.2");
+    }
+  });
+
+  it("gives the long command when pmdr can't update itself", () => {
+    expect(find({ install: unknown })).toMatchObject({
+      command: "npm i && pmdr app install",
+      automatic: false,
+    });
+    expect(find({ install: unknown, app: app("absent") })?.command).toBe("npm i");
+  });
+
+  it("leaves a linked CLI to its repo, but not its app", () => {
+    expect(find({ install: linked })).toBeNull();
+    expect(find({ install: linked, app: app("stale") })).toMatchObject({
+      version: "0.7.0",
+      automatic: true,
+    });
+  });
 });

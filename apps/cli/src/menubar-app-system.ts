@@ -105,7 +105,8 @@ function requestQuitViaSystem(appPath: string): void {
     );
   } catch {
     try {
-      execFileSync("/usr/bin/pkill", ["-f", appProcessPattern(appPath)], {
+      // `-a`: see `isAppProcessRunning`.
+      execFileSync("/usr/bin/pkill", ["-a", "-f", appProcessPattern(appPath)], {
         stdio: "ignore",
       });
     } catch {

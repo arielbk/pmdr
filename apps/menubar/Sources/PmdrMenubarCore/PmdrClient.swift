@@ -173,15 +173,20 @@ public struct PmdrConfig: Equatable, Sendable {
     }
 }
 
-/// A newer pmdr, from `pmdr update-check --json`.
+/// A newer pmdr, from `pmdr update-check --json`. Also when only this app is
+/// behind, because the CLI was updated without it.
 public struct AvailableUpdate: Equatable, Sendable {
     public let version: String
     /// What to run in a terminal to get it.
     public let command: String
+    /// Whether `pmdr update` can do it from here. If not, all the app can do is
+    /// hand over the command.
+    public let isAutomatic: Bool
 
-    public init(version: String, command: String) {
+    public init(version: String, command: String, isAutomatic: Bool = true) {
         self.version = version
         self.command = command
+        self.isAutomatic = isAutomatic
     }
 }
 
@@ -364,6 +369,12 @@ public struct PmdrClient: Sendable {
         return try Self.decodeAvailableUpdate(from: data)
     }
 
+    /// Updates the CLI, then this app. When the app is replaced it is quit and
+    /// reopened along the way, so this only returns if it wasn't, or on failure.
+    public func update() async throws {
+        _ = try await run(arguments: ["update", "--json"])
+    }
+
     static func appLoginArguments(enable: Bool) -> [String] {
         ["app", "login", enable ? "--enable" : "--disable"]
     }
@@ -466,6 +477,9 @@ public struct PmdrClient: Sendable {
         let latest: String?
         let updateAvailable: Bool
         let upgradeCommand: String
+        // Absent before `pmdr update` existed.
+        let updateVersion: String?
+        let automatic: Bool?
     }
 
     static func decodeStatus(from data: Data) throws -> Status {
@@ -561,8 +575,10 @@ public struct PmdrClient: Sendable {
     static func decodeAvailableUpdate(from data: Data) throws -> AvailableUpdate? {
         do {
             let raw = try JSONDecoder().decode(RawUpdateCheck.self, from: data)
-            guard raw.updateAvailable, let latest = raw.latest else { return nil }
-            return AvailableUpdate(version: latest, command: raw.upgradeCommand)
+            guard raw.updateAvailable, let version = raw.updateVersion ?? raw.latest else { return nil }
+            return AvailableUpdate(
+                version: version, command: raw.upgradeCommand, isAutomatic: raw.automatic ?? false
+            )
         } catch {
             throw PmdrClientError.decodingFailed("invalid update check JSON: \(error)")
         }

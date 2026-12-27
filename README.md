@@ -119,6 +119,7 @@ pmdr config ...     # durations, daily goal, sounds
 pmdr watch          # stream notes and breaks as they happen (--json, --since)
 pmdr serve          # serve a read-only status page on your local network
 pmdr app ...        # install, update or remove the menubar app
+pmdr update         # update pmdr and the menubar app
 pmdr update-check   # is there a newer version? (--json)
 ```
 
@@ -185,9 +186,17 @@ Everything is per-user, so nothing needs `sudo`. `pmdr app install` is idempoten
 ### Upgrading
 
 ```sh
-npm install -g @pmdr/cli@latest
-pmdr app install          # move the menubar app to the version the CLI ships
+pmdr update
 npx skills update pmdr-cli set-up-pmdr
+```
+
+`pmdr update` updates the CLI with whatever installed it (npm, pnpm or bun), then the menubar app if you have it, reopening it if it was running. The app's **Update** button does the same. If pmdr was installed another way, it changes nothing and prints the command to run.
+
+On 0.8.0 or earlier there is no `pmdr update` yet, so do the two halves yourself this once:
+
+```sh
+npm install -g @pmdr/cli@latest
+pmdr app install
 ```
 
 Coming from `@arielbk/pmdr` (0.4.0 and earlier)? The package moved. Swap it once; your state in `~/.local/state/pmdr/` stays where it is:
