@@ -53,14 +53,22 @@ final class BezelSnapshotTests: XCTestCase {
                 let updated = AppModel(
                     commands: commands, now: { Date(timeIntervalSince1970: Double(nowMs) / 1_000) },
                     scheduleTick: { _, _ in {} }, lastProjectReader: { project },
-                    updateReader: { AvailableUpdate(version: "0.8.0", command: "npm install -g @pmdr/cli@latest") }
+                    updateReader: { AvailableUpdate(version: "0.8.0", command: "pmdr update") },
+                    updateRunner: {
+                        try await Task.sleep(nanoseconds: 1_500_000_000)
+                        throw PmdrClientError.nonZeroExit(code: 1, stderr: "offline")
+                    }
                 )
                 try await updated.refresh()
                 await updated.refreshAvailableUpdate()
-                try await export(PopoverView(model: updated, actions: .init(open: { _ in }, quit: {}))
+                let row = PopoverView(model: updated, actions: .init(open: { _ in }, quit: {}))
                     .background(Color(hex: 0x35383E))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)),
-                    to: directory, name: "popover-update", width: 300, height: 433)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                try await export(row, to: directory, name: "popover-update", width: 300, height: 433)
+                let updating = updated.installUpdate()
+                try await export(row, to: directory, name: "popover-updating", width: 300, height: 433)
+                await updating.value
+                try await export(row, to: directory, name: "popover-update-failed", width: 300, height: 433)
 
                 // Approximate a bright blue selection under the system blur.
                 let stress = PopoverView(model: model, actions: .init(open: { _ in }, quit: {}))

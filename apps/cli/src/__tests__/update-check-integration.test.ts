@@ -72,8 +72,9 @@ describe("pmdr update-check", () => {
     expect(JSON.parse(first.stdout)).toMatchObject({
       enabled: true,
       latest: "99.0.0",
-      updateAvailable: true,
-      upgradeCommand: "npm install -g @pmdr/cli@latest && pmdr app install",
+      // Run from the repo, so there is nothing `pmdr update` could do.
+      updateAvailable: false,
+      upgradeCommand: "pmdr update",
     });
 
     await pmdr(["update-check", "--if-due"]);

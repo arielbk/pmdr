@@ -50,6 +50,14 @@ public struct ClientFailure: Equatable, Sendable {
     }
 }
 
+/// Where an update started from the popover has got to. There is no "done": the
+/// app is replaced and reopened, or the update is no longer available.
+public enum UpdateProgress: Equatable, Sendable {
+    case idle
+    case updating
+    case failed(String)
+}
+
 /// Single source of truth for the menubar app: timer status, projects, config
 /// and notification permission.
 ///
@@ -84,6 +92,7 @@ public final class AppModel {
     public private(set) var lastError: ClientFailure?
     /// A newer pmdr to mention in the popover, or nil.
     public private(set) var availableUpdate: AvailableUpdate?
+    public private(set) var updateProgress: UpdateProgress = .idle
 
     // MARK: Dependencies
 
@@ -95,6 +104,7 @@ public final class AppModel {
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async -> Void
     @ObservationIgnored private let lastProjectReader: () -> String?
     @ObservationIgnored private let updateReader: (@Sendable () async throws -> AvailableUpdate?)?
+    @ObservationIgnored private let updateRunner: (@Sendable () async throws -> Void)?
     @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var tickScheduler: CountdownTickScheduler?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
@@ -110,6 +120,7 @@ public final class AppModel {
     ///   - sleep: waits between polls.
     ///   - lastProjectReader: raw name of the CLI's last-used project.
     ///   - updateReader: asks the CLI for a newer version; nil never asks.
+    ///   - updateRunner: updates the CLI and this app.
     public init(
         commands: any PmdrCommanding,
         notifier: PhaseNotifier? = nil,
@@ -120,7 +131,8 @@ public final class AppModel {
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         },
         lastProjectReader: @escaping () -> String?,
-        updateReader: (@Sendable () async throws -> AvailableUpdate?)? = nil
+        updateReader: (@Sendable () async throws -> AvailableUpdate?)? = nil,
+        updateRunner: (@Sendable () async throws -> Void)? = nil
     ) {
         self.commands = commands
         self.poller = StatusPoller(fetcher: commands)
@@ -131,6 +143,7 @@ public final class AppModel {
         self.sleep = sleep
         self.lastProjectReader = lastProjectReader
         self.updateReader = updateReader
+        self.updateRunner = updateRunner
         self.tickScheduler = CountdownTickScheduler(
             now: now,
             schedule: scheduleTick,
@@ -316,6 +329,26 @@ public final class AppModel {
             availableUpdate = config.updateCheck ? update : nil
         } catch {
             os_log("Update check failed: %{public}@", log: log, type: .info, String(describing: error))
+        }
+    }
+
+    /// Runs the available update. Not part of the mutation chain: it can take a
+    /// minute, and the timer has to keep working meanwhile.
+    @discardableResult
+    public func installUpdate() -> Task<Void, Never> {
+        guard let updateRunner, availableUpdate?.isAutomatic == true, updateProgress != .updating else {
+            return Task {}
+        }
+        updateProgress = .updating
+        return Task {
+            do {
+                try await updateRunner()
+                await refreshAvailableUpdate()
+                updateProgress = .idle
+            } catch {
+                os_log("Update failed: %{public}@", log: log, type: .error, String(describing: error))
+                updateProgress = .failed(ClientFailure(error).message)
+            }
         }
     }
 

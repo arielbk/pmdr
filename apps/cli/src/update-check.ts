@@ -7,6 +7,8 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { compareVersions } from "./app-status.js";
+import type { AppInstallState } from "./app-status.js";
+import type { CliInstall } from "./cli-install.js";
 import { defaultConfigDir } from "./config.js";
 
 /**
@@ -55,6 +57,8 @@ export interface UpdateCheckState {
   latest?: string;
   /** The day the update notice was last shown in a terminal. */
   noticedOn?: string;
+  /** The day the installed app was last compared with the CLI. */
+  appComparedOn?: string;
 }
 
 export function createUpdateCheckStore(
@@ -70,8 +74,15 @@ export function createUpdateCheckStore(
       return {};
     }
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    const { toldAt, attemptedAt, countedOn, checkedAt, latest, noticedOn } =
-      raw as Record<string, unknown>;
+    const {
+      toldAt,
+      attemptedAt,
+      countedOn,
+      checkedAt,
+      latest,
+      noticedOn,
+      appComparedOn,
+    } = raw as Record<string, unknown>;
     const num = (v: unknown) => (typeof v === "number" ? v : undefined);
     const day = (v: unknown) =>
       typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
@@ -83,6 +94,7 @@ export function createUpdateCheckStore(
       latest:
         typeof latest === "string" && VERSION.test(latest) ? latest : undefined,
       noticedOn: day(noticedOn),
+      appComparedOn: day(appComparedOn),
     };
   }
 
@@ -241,17 +253,60 @@ export async function checkForUpdate(
   return report(deps);
 }
 
-export function upgradeCommand(hasApp: boolean): string {
-  const npm = "npm install -g @pmdr/cli@latest";
-  return hasApp ? `${npm} && pmdr app install` : npm;
+export interface AvailableUpdate {
+  /** The version `command` gets you to. */
+  version: string;
+  command: string;
+  /** Whether that is `pmdr update`, which the menubar app can run itself. */
+  automatic: boolean;
+  /** The sentence shown in a terminal. */
+  notice: string;
 }
 
-export function updateNotice(
-  latest: string,
-  current: string,
-  hasApp: boolean,
-): string {
-  return `pmdr ${latest} is available (you have ${current}). Update with:\n  ${upgradeCommand(hasApp)}`;
+const UPDATE_COMMAND = "pmdr update";
+
+/**
+ * What there is to update on this machine: the CLI, or a menubar app older
+ * than the one the CLI carries (someone updated only the first half).
+ */
+export function findUpdate(inputs: {
+  current: string;
+  latest: string | null;
+  install: CliInstall;
+  app: AppInstallState | null;
+}): AvailableUpdate | null {
+  const { current, latest, install, app } = inputs;
+
+  // A linked copy is updated in its repo, so there is nothing to offer here.
+  if (
+    latest !== null &&
+    install.kind !== "linked" &&
+    compareVersions(latest, current) > 0
+  ) {
+    const automatic = install.kind === "managed" && install.blocked === null;
+    const manual = app?.installedVersion
+      ? `${install.manualCommand} && pmdr app install`
+      : install.manualCommand;
+    const command = automatic ? UPDATE_COMMAND : manual;
+    return {
+      version: latest,
+      command,
+      automatic,
+      notice: `pmdr ${latest} is available (you have ${current}). ${
+        automatic ? `Run \`${command}\`.` : `Update with:\n  ${command}`
+      }`,
+    };
+  }
+
+  if (app?.install === "stale" && app.bundledVersion !== null) {
+    return {
+      version: app.bundledVersion,
+      command: UPDATE_COMMAND,
+      automatic: true,
+      notice: `The menubar app is still ${app.installedVersion}; ${app.bundledVersion} is ready to install. Run \`${UPDATE_COMMAND}\`.`,
+    };
+  }
+  return null;
 }
 
 export interface CommandStartInputs {
@@ -266,13 +321,20 @@ export interface CommandStartInputs {
 export interface CommandStartPlan {
   /** Say that checks happen. No check runs on the same command. */
   tell: boolean;
-  /** The newer version to mention, at most once a day. */
-  notice: string | null;
+  /** Mention a newer CLI, at most once a day. */
+  notice: boolean;
+  /** See whether the app is behind the CLI, at most once a day. */
+  compareApp: boolean;
   /** Start a check in the background. */
   check: boolean;
 }
 
-const NOTHING: CommandStartPlan = { tell: false, notice: null, check: false };
+const NOTHING: CommandStartPlan = {
+  tell: false,
+  notice: false,
+  compareApp: false,
+  check: false,
+};
 const QUIET_FLAGS = new Set(["-h", "--help", "-v", "--version"]);
 
 /**
@@ -292,16 +354,23 @@ export function planCommandStart(inputs: CommandStartInputs): CommandStartPlan {
     return NOTHING;
   }
   if (state.toldAt === undefined) return { ...NOTHING, tell: true };
-  // `pmdr update-check` does its own checking and reporting.
-  if (rawArgs[0] === "update-check") return NOTHING;
+  // These do their own checking and reporting.
+  if (rawArgs[0] === "update-check" || rawArgs[0] === "update") return NOTHING;
 
+  const today = utcDay(now);
+  const mayNotice = state.noticedOn !== today;
   const isNewer =
     state.latest !== undefined &&
     compareVersions(state.latest, inputs.current) > 0;
   return {
     tell: false,
-    notice:
-      isNewer && state.noticedOn !== utcDay(now) ? (state.latest ?? null) : null,
+    notice: mayNotice && isNewer,
+    compareApp:
+      mayNotice &&
+      state.appComparedOn !== today &&
+      // Already about the app.
+      rawArgs[0] !== "app" &&
+      rawArgs[0] !== "setup",
     check: isCheckDue(state, now),
   };
 }

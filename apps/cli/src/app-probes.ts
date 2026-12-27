@@ -91,10 +91,15 @@ export function appProcessPattern(appPath: string): string {
   );
 }
 
-/** True when a process is running out of the given app bundle. macOS only. */
+/**
+ * True when a process is running out of the given app bundle. macOS only.
+ *
+ * `-a` because `pgrep` otherwise skips its own ancestors, and the app is one
+ * whenever it is what ran `pmdr` — such as its Update button.
+ */
 export function isAppProcessRunning(appPath: string): boolean {
   try {
-    execFileSync("/usr/bin/pgrep", ["-f", appProcessPattern(appPath)], {
+    execFileSync("/usr/bin/pgrep", ["-a", "-f", appProcessPattern(appPath)], {
       stdio: "ignore",
     });
     return true;

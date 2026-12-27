@@ -13,6 +13,7 @@ import noteCmd from "./commands/note.js";
 import watchCmd from "./commands/watch.js";
 import appCmd from "./commands/app.js";
 import setupCmd from "./commands/setup.js";
+import updateCmd from "./commands/update.js";
 import updateCheckCmd from "./commands/update-check.js";
 import { startUpdateCheck } from "./update-check-start.js";
 import { cliVersion } from "./version.js";
@@ -32,6 +33,7 @@ const subCommands = {
   watch: watchCmd,
   app: appCmd,
   setup: setupCmd,
+  update: updateCmd,
   "update-check": updateCheckCmd,
 };
 

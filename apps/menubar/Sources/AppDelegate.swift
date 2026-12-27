@@ -43,7 +43,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
             lastProjectReader: AppModel.lastProjectFileReader(
                 home: client.environment["HOME"] ?? NSHomeDirectory()
             ),
-            updateReader: { try await client.availableUpdate() }
+            updateReader: { try await client.availableUpdate() },
+            updateRunner: { try await client.update() }
         )
         self.model = model
         loginItemToggle = LoginItemToggle(commands: client)

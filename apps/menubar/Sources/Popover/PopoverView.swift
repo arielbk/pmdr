@@ -69,6 +69,7 @@ struct PopoverView: View {
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: isAddingProject)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.lastError)
         .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.availableUpdate)
+        .animation(Motion.unlessReduced(Motion.smooth, reduceMotion), value: model.updateProgress)
     }
 
     // MARK: Header
@@ -308,23 +309,45 @@ struct PopoverView: View {
 
     // MARK: Update
 
-    /// pmdr updates through npm, so the most this can do is hand over the command.
+    /// Updating quits and reopens the app. If pmdr can't do it itself, or it
+    /// failed, the command is there to paste into a terminal.
     private func updateRow(_ update: AvailableUpdate) -> some View {
-        let copied = copiedUpdateCommand == update.command
-        return HStack(spacing: Spacing.sm) {
-            Text(copied ? "Copied. Paste it in a terminal." : "pmdr \(update.version) is available")
+        HStack(spacing: Spacing.sm) {
+            Text(updateLabel(update))
                 .foregroundStyle(secondaryInk)
+                .help(updateFailure ?? "")
             Spacer(minLength: 0)
-            Button(copied ? "Copy again" : "Copy command") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(update.command, forType: .string)
-                copiedUpdateCommand = update.command
+            if model.updateProgress == .updating {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel("Updating pmdr")
+            } else if update.isAutomatic, updateFailure == nil {
+                Button("Update") { model.installUpdate() }
+                    .help("Updates pmdr and reopens this app")
+            } else {
+                Button(copiedUpdateCommand == update.command ? "Copy again" : "Copy command") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(update.command, forType: .string)
+                    copiedUpdateCommand = update.command
+                }
+                .help(update.command)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Bezel.ink)
-            .help(update.command)
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(Bezel.ink)
         .lineLimit(1)
+        .frame(height: 16)
+    }
+
+    private var updateFailure: String? {
+        if case .failed(let message) = model.updateProgress { return message }
+        return nil
+    }
+
+    private func updateLabel(_ update: AvailableUpdate) -> String {
+        if model.updateProgress == .updating { return "Updating to \(update.version)…" }
+        if copiedUpdateCommand == update.command { return "Copied. Paste it in a terminal." }
+        return updateFailure == nil ? "pmdr \(update.version) is available" : "Couldn't update pmdr"
     }
 
     // MARK: Links

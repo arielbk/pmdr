@@ -34,6 +34,7 @@ A pomodoro timer CLI. Binary is `pmdr` (installed globally from npm: `npm instal
 | `project archive NAME` | Archive | `pmdr project archive NAME` |
 | `project unarchive NAME` | Unarchive | `pmdr project unarchive NAME` |
 | `update-check` | Whether a newer pmdr exists, and the command to get it (contacts pmdr.app) | `pmdr update-check --json` |
+| `update` | Update pmdr and the menubar app. Restarts the app, so only when the user asks | `pmdr update --json` |
 
 `--duration` accepts `25m`, `90s`, `1500ms`, etc. Default is 25m.
 

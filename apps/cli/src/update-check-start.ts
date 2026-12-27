@@ -1,24 +1,25 @@
 import { spawn } from "node:child_process";
+import type { AppInstallState } from "./app-status.js";
+import { ownCliInstall } from "./cli-install.js";
 import { createMenubarApp } from "./menubar-app.js";
 import {
   createUpdateCheckStore,
+  findUpdate,
   isUpdateCheckEnabled,
   planCommandStart,
   TOLD_MESSAGE,
-  updateNotice,
   utcDay,
 } from "./update-check.js";
 import { cliVersion } from "./version.js";
 
-/** Whether upgrading should also move the menubar app along. */
-export function hasInstalledApp(): boolean {
+/** The installed app next to the one this CLI carries. Null off macOS. */
+export function appInstallState(): AppInstallState | null {
   try {
-    return (
-      process.platform === "darwin" &&
-      createMenubarApp().installState().installedVersion !== null
-    );
+    return process.platform === "darwin"
+      ? createMenubarApp().installState()
+      : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -34,11 +35,12 @@ export function startUpdateCheck(rawArgs: string[]): void {
     const store = createUpdateCheckStore();
     const now = Date.now();
     const current = cliVersion();
+    const state = store.read();
     const plan = planCommandStart({
       isTty: true,
       rawArgs,
       enabled: isUpdateCheckEnabled(),
-      state: store.read(),
+      state,
       current,
       now,
     });
@@ -48,9 +50,19 @@ export function startUpdateCheck(rawArgs: string[]): void {
       store.update({ toldAt: now });
       console.error(`${TOLD_MESSAGE}\n`);
     }
-    if (plan.notice) {
-      store.update({ noticedOn: utcDay(now) });
-      console.error(`${updateNotice(plan.notice, current, hasInstalledApp())}\n`);
+    if (plan.notice || plan.compareApp) {
+      const today = utcDay(now);
+      const update = findUpdate({
+        current,
+        latest: state.latest ?? null,
+        install: ownCliInstall(),
+        app: appInstallState(),
+      });
+      store.update({
+        appComparedOn: today,
+        ...(update || plan.notice ? { noticedOn: today } : {}),
+      });
+      if (update) console.error(`${update.notice}\n`);
     }
     const entry = process.argv[1];
     if (plan.check && entry) {
