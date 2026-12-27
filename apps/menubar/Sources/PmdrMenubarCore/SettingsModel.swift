@@ -94,11 +94,13 @@ public enum SettingsSound: CaseIterable, Sendable {
 public enum SettingsField: Hashable, Sendable {
     case number(SettingsNumber)
     case sound(SettingsSound)
+    case updateCheck
 
     public var configKey: String {
         switch self {
         case .number(let number): return number.configKey
         case .sound(let sound): return sound.configKey
+        case .updateCheck: return "updateCheck"
         }
     }
 
@@ -106,12 +108,14 @@ public enum SettingsField: Hashable, Sendable {
         switch self {
         case .number(let number): return number.title
         case .sound(let sound): return sound.title
+        case .updateCheck: return SettingsModel.updateCheckTitle
         }
     }
 
     /// Stable write order (matches the window's top-to-bottom order).
     public static let all: [SettingsField] =
         SettingsNumber.allCases.map(SettingsField.number) + SettingsSound.allCases.map(SettingsField.sound)
+        + [.updateCheck]
 }
 
 /// One `pmdr config set <key> <value>` call.
@@ -129,6 +133,7 @@ public struct ConfigChange: Equatable, Sendable {
 public struct SettingsValues: Equatable, Sendable {
     private var numbers: [SettingsNumber: Int]
     private var sounds: [SettingsSound: String]
+    public var updateCheck: Bool
 
     public init(config: PmdrConfig) {
         numbers = [
@@ -139,6 +144,7 @@ public struct SettingsValues: Equatable, Sendable {
             .dailyGoal: config.dailyGoal,
         ]
         sounds = [.focusEnd: config.focusEndSound, .breakEnd: config.breakEndSound]
+        updateCheck = config.updateCheck
     }
 
     public subscript(number: SettingsNumber) -> Int {
@@ -159,7 +165,8 @@ public struct SettingsValues: Equatable, Sendable {
             longBreakEvery: self[.longBreakEvery],
             dailyGoal: self[.dailyGoal],
             focusEndSound: self[.focusEnd],
-            breakEndSound: self[.breakEnd]
+            breakEndSound: self[.breakEnd],
+            updateCheck: updateCheck
         )
     }
 
@@ -167,6 +174,7 @@ public struct SettingsValues: Equatable, Sendable {
         switch field {
         case .number(let number): return String(self[number])
         case .sound(let sound): return self[sound]
+        case .updateCheck: return updateCheck ? "on" : "off"
         }
     }
 
@@ -175,6 +183,7 @@ public struct SettingsValues: Equatable, Sendable {
         switch field {
         case .number(let number): numbers[number] = other.numbers[number]
         case .sound(let sound): sounds[sound] = other.sounds[sound]
+        case .updateCheck: updateCheck = other.updateCheck
         }
     }
 
@@ -331,6 +340,12 @@ public final class SettingsModel {
         previewSound(values[sound])
     }
 
+    public func setUpdateCheck(_ enabled: Bool) {
+        guard values.updateCheck != enabled else { return }
+        values.updateCheck = enabled
+        flush()
+    }
+
     public func setLaunchAtLogin(_ enabled: Bool) {
         guard let loginItem else { return }
         launchAtLogin = enabled
@@ -376,16 +391,23 @@ public final class SettingsModel {
 
     /// Timer, sound and shortcut settings back to their defaults, applied at
     /// once. Launch at login is left alone: it's a system integration the user
-    /// chose, not a preference with a default.
+    /// chose, not a preference with a default. So are update checks: someone who
+    /// turned them off must not have them come back with their timer lengths.
     public func restoreDefaults() {
         shortcutConflict = nil
-        values = SettingsValues(config: .defaults)
+        values = defaultValues
         flush()
         if shortcuts != .defaults { apply(.defaults) }
     }
 
     public var isAtDefaults: Bool {
-        values == SettingsValues(config: .defaults) && shortcuts == .defaults
+        values == defaultValues && shortcuts == .defaults
+    }
+
+    private var defaultValues: SettingsValues {
+        var defaults = SettingsValues(config: .defaults)
+        defaults.updateCheck = values.updateCheck
+        return defaults
     }
 
     /// Writes any debounced change now.
@@ -401,6 +423,7 @@ public final class SettingsModel {
     }
 
     public static let loginItemTitle = "Launch at login"
+    public static let updateCheckTitle = "Check for updates"
 
     // MARK: Private
 

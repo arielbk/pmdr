@@ -13,6 +13,8 @@ import noteCmd from "./commands/note.js";
 import watchCmd from "./commands/watch.js";
 import appCmd from "./commands/app.js";
 import setupCmd from "./commands/setup.js";
+import updateCheckCmd from "./commands/update-check.js";
+import { startUpdateCheck } from "./update-check-start.js";
 import { cliVersion } from "./version.js";
 
 const subCommands = {
@@ -30,6 +32,7 @@ const subCommands = {
   watch: watchCmd,
   app: appCmd,
   setup: setupCmd,
+  "update-check": updateCheckCmd,
 };
 
 function isSubCommandInvocation(rawArgs: string[]): boolean {
@@ -64,4 +67,5 @@ const main = defineCommand({
   },
 });
 
+startUpdateCheck(process.argv.slice(2));
 runMain(main);

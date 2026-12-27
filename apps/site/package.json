@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "cf dev",
     "build": "cf build",
+    "test": "node --test worker/version.test.js",
     "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {

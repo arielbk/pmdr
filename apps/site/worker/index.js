@@ -1,5 +1,9 @@
-// POST /api/waitlist { email } → stores the address once. Everything else is static assets.
+// POST /api/waitlist { email } → stores the address once.
 // No IPs, no user agents: the list holds the email and when it was added, nothing more.
+//
+// /api/version is pmdr's update check, see version.js. Everything else is static assets.
+
+import { handleVersion } from './version.js'
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS waitlist (
   email TEXT PRIMARY KEY,
@@ -12,8 +16,9 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
+    if (url.pathname === '/api/version') return handleVersion(request, ctx)
     if (url.pathname !== '/api/waitlist') return json({ error: 'not found' }, 404)
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
 

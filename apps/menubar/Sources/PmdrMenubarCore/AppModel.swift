@@ -82,6 +82,8 @@ public final class AppModel {
     public private(set) var notificationAuthorization: NotificationAuthorization = .granted
     /// The most recent CLI failure. Cleared by the next successful poll/refresh.
     public private(set) var lastError: ClientFailure?
+    /// A newer pmdr to mention in the popover, or nil.
+    public private(set) var availableUpdate: AvailableUpdate?
 
     // MARK: Dependencies
 
@@ -92,6 +94,8 @@ public final class AppModel {
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private let sleep: @Sendable (TimeInterval) async -> Void
     @ObservationIgnored private let lastProjectReader: () -> String?
+    @ObservationIgnored private let updateReader: (@Sendable () async throws -> AvailableUpdate?)?
+    @ObservationIgnored private var updateTask: Task<Void, Never>?
     @ObservationIgnored private var tickScheduler: CountdownTickScheduler?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var stateGeneration: UInt64 = 0
@@ -105,6 +109,7 @@ public final class AppModel {
     ///   - scheduleTick: one-shot timer used for the per-second countdown tick.
     ///   - sleep: waits between polls.
     ///   - lastProjectReader: raw name of the CLI's last-used project.
+    ///   - updateReader: asks the CLI for a newer version; nil never asks.
     public init(
         commands: any PmdrCommanding,
         notifier: PhaseNotifier? = nil,
@@ -114,7 +119,8 @@ public final class AppModel {
         sleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         },
-        lastProjectReader: @escaping () -> String?
+        lastProjectReader: @escaping () -> String?,
+        updateReader: (@Sendable () async throws -> AvailableUpdate?)? = nil
     ) {
         self.commands = commands
         self.poller = StatusPoller(fetcher: commands)
@@ -124,6 +130,7 @@ public final class AppModel {
         self.now = now()
         self.sleep = sleep
         self.lastProjectReader = lastProjectReader
+        self.updateReader = updateReader
         self.tickScheduler = CountdownTickScheduler(
             now: now,
             schedule: scheduleTick,
@@ -287,11 +294,36 @@ public final class AppModel {
                 await sleep(cadence)
             }
         }
+        guard updateReader != nil else { return }
+        updateTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard await self?.refreshAvailableUpdate() != nil else { return }
+                await sleep(Self.updateInterval)
+            }
+        }
+    }
+
+    /// Hourly, so a check missed while offline or asleep is caught up on. The
+    /// CLI only contacts the server once a day.
+    static let updateInterval: TimeInterval = 3_600
+
+    /// Failures are only logged: not knowing about an update isn't a problem
+    /// worth showing.
+    public func refreshAvailableUpdate() async {
+        guard let updateReader else { return }
+        do {
+            let update = try await updateReader()
+            availableUpdate = config.updateCheck ? update : nil
+        } catch {
+            os_log("Update check failed: %{public}@", log: log, type: .info, String(describing: error))
+        }
     }
 
     public func shutdown() {
         pollTask?.cancel()
         pollTask = nil
+        updateTask?.cancel()
+        updateTask = nil
         tickScheduler?.stop()
     }
 
@@ -448,6 +480,7 @@ public final class AppModel {
         stateGeneration &+= 1
         self.config = config
         notifier = notifier?.withConfig(config)
+        if !config.updateCheck { availableUpdate = nil }
     }
 
     @discardableResult

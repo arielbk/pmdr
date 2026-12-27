@@ -42,7 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, AppRouting {
             autoStartBreaks: { UserDefaults.standard.bool(forKey: "autoStartBreaks") },
             lastProjectReader: AppModel.lastProjectFileReader(
                 home: client.environment["HOME"] ?? NSHomeDirectory()
-            )
+            ),
+            updateReader: { try await client.availableUpdate() }
         )
         self.model = model
         loginItemToggle = LoginItemToggle(commands: client)

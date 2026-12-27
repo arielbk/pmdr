@@ -202,6 +202,7 @@ describe("resolveStartDurationMs", () => {
       dailyGoal: 8,
       focusEndSound: "Glass",
       breakEndSound: "Submarine",
+      updateCheck: true,
     }),
   };
 

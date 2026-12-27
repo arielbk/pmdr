@@ -119,6 +119,7 @@ pmdr config ...     # durations, daily goal, sounds
 pmdr watch          # stream notes and breaks as they happen (--json, --since)
 pmdr serve          # serve a read-only status page on your local network
 pmdr app ...        # install, update or remove the menubar app
+pmdr update-check   # is there a newer version? (--json)
 ```
 
 Open as many terminals as you like. They all read and write the same session, and so does the menubar app.
@@ -136,6 +137,21 @@ Bare `pmdr` does the most useful of three things:
 Every command is safe to script. Without a TTY, `pmdr` and `pmdr start` start the session, print one line pointing at `pmdr status --json`, and exit instead of holding the pipe open. `pmdr setup` is the only command that needs an interactive terminal; without one it prints the non-interactive equivalents (`pmdr app install`, `pmdr app login --enable`, `npx -y skills add arielbk/pmdr -g -s pmdr-cli set-up-pmdr -y`).
 
 `pmdr serve` listens on port `7777` by default (`--port` to change it). Open `http://<machine-name>.local:<port>` from another device on the same network to see the live status.
+
+## What pmdr sends
+
+Your notes, projects and sessions stay on your machine. pmdr contacts a server for one thing: once a day it asks `pmdr.app` whether there is a newer version. That request is counted, which is how we know roughly how many people use pmdr. This is all of it:
+
+```json
+{ "version": "0.7.0", "os": "darwin", "from": "app", "firstThisWeek": true, "firstThisMonth": false }
+```
+
+- **No install ID.** Your machine works out whether this is its first check of the week or month, so active installs can be counted without telling one from another. The IP address isn't stored or passed on.
+- **You're told first.** The first command you run in a terminal says that checks happen, and nothing is sent before that.
+- **Scripts and agents don't trigger it.** Only commands you type in a terminal and the menubar app do. A script that wants to know can run `pmdr update-check --json`.
+- **Turn it off** with `pmdr config set updateCheck off`, in the app under Settings → General, or by setting `DO_NOT_TRACK=1`. Then pmdr never contacts the server.
+
+The code is [`update-check.ts`](apps/cli/src/update-check.ts) on your side and [`version.js`](apps/site/worker/version.js) on ours, which passes the count to PostHog in the EU. Commands that fetch something you asked for, like `pmdr setup` adding the agent skills, use the network too.
 
 ## Integrations
 

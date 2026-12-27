@@ -149,6 +149,8 @@ public struct PmdrConfig: Equatable, Sendable {
     public let dailyGoal: Int
     public let focusEndSound: String
     public let breakEndSound: String
+    /// Whether pmdr may check for updates (`apps/cli/src/update-check.ts`).
+    public let updateCheck: Bool
 
     public init(
         focusMinutes: Int = 25,
@@ -157,7 +159,8 @@ public struct PmdrConfig: Equatable, Sendable {
         longBreakEvery: Int = 4,
         dailyGoal: Int = 8,
         focusEndSound: String = "Glass",
-        breakEndSound: String = "Submarine"
+        breakEndSound: String = "Submarine",
+        updateCheck: Bool = true
     ) {
         self.focusMinutes = focusMinutes
         self.shortBreakMinutes = shortBreakMinutes
@@ -166,6 +169,19 @@ public struct PmdrConfig: Equatable, Sendable {
         self.dailyGoal = dailyGoal
         self.focusEndSound = focusEndSound
         self.breakEndSound = breakEndSound
+        self.updateCheck = updateCheck
+    }
+}
+
+/// A newer pmdr, from `pmdr update-check --json`.
+public struct AvailableUpdate: Equatable, Sendable {
+    public let version: String
+    /// What to run in a terminal to get it.
+    public let command: String
+
+    public init(version: String, command: String) {
+        self.version = version
+        self.command = command
     }
 }
 
@@ -340,6 +356,14 @@ public struct PmdrClient: Sendable {
         return try Self.decodeAppStatus(from: data)
     }
 
+    /// The newer version, or nil when up to date. The CLI decides whether the
+    /// server is contacted at all: once a day at most, shared with the
+    /// terminal, and never when update checks are off.
+    public func availableUpdate() async throws -> AvailableUpdate? {
+        let data = try await run(arguments: ["update-check", "--json", "--if-due", "--from", "app"])
+        return try Self.decodeAvailableUpdate(from: data)
+    }
+
     static func appLoginArguments(enable: Bool) -> [String] {
         ["app", "login", enable ? "--enable" : "--disable"]
     }
@@ -435,6 +459,13 @@ public struct PmdrClient: Sendable {
         let dailyGoal: Int?
         let focusEndSound: String?
         let breakEndSound: String?
+        let updateCheck: Bool?
+    }
+
+    private struct RawUpdateCheck: Decodable {
+        let latest: String?
+        let updateAvailable: Bool
+        let upgradeCommand: String
     }
 
     static func decodeStatus(from data: Data) throws -> Status {
@@ -527,6 +558,16 @@ public struct PmdrClient: Sendable {
         }
     }
 
+    static func decodeAvailableUpdate(from data: Data) throws -> AvailableUpdate? {
+        do {
+            let raw = try JSONDecoder().decode(RawUpdateCheck.self, from: data)
+            guard raw.updateAvailable, let latest = raw.latest else { return nil }
+            return AvailableUpdate(version: latest, command: raw.upgradeCommand)
+        } catch {
+            throw PmdrClientError.decodingFailed("invalid update check JSON: \(error)")
+        }
+    }
+
     static func decodeConfig(from data: Data) throws -> PmdrConfig {
         do {
             let raw = try JSONDecoder().decode(RawConfig.self, from: data)
@@ -538,7 +579,8 @@ public struct PmdrClient: Sendable {
                 longBreakEvery: raw.longBreakEvery ?? defaults.longBreakEvery,
                 dailyGoal: raw.dailyGoal ?? defaults.dailyGoal,
                 focusEndSound: raw.focusEndSound ?? defaults.focusEndSound,
-                breakEndSound: raw.breakEndSound ?? defaults.breakEndSound
+                breakEndSound: raw.breakEndSound ?? defaults.breakEndSound,
+                updateCheck: raw.updateCheck ?? defaults.updateCheck
             )
         } catch {
             throw PmdrClientError.decodingFailed("invalid config JSON: \(error)")

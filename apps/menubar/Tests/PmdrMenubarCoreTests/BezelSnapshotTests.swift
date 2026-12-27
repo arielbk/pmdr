@@ -50,6 +50,18 @@ final class BezelSnapshotTests: XCTestCase {
             try await export(popover, to: directory, name: "popover-\(name)", width: 300, height: 395)
 
             if name == "idle" {
+                let updated = AppModel(
+                    commands: commands, now: { Date(timeIntervalSince1970: Double(nowMs) / 1_000) },
+                    scheduleTick: { _, _ in {} }, lastProjectReader: { project },
+                    updateReader: { AvailableUpdate(version: "0.8.0", command: "npm install -g @pmdr/cli@latest") }
+                )
+                try await updated.refresh()
+                await updated.refreshAvailableUpdate()
+                try await export(PopoverView(model: updated, actions: .init(open: { _ in }, quit: {}))
+                    .background(Color(hex: 0x35383E))
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)),
+                    to: directory, name: "popover-update", width: 300, height: 433)
+
                 // Approximate a bright blue selection under the system blur.
                 let stress = PopoverView(model: model, actions: .init(open: { _ in }, quit: {}))
                     .background(LinearGradient(colors: [Color(hex: 0x383B41), Color(hex: 0x36619A),
