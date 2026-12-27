@@ -1,6 +1,6 @@
 {
   "name": "@pmdr/cli",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "license": "MIT",
   "description": "Let it go. It's kept. A focus timer with one place for the thoughts that show up while you work, for you and your agent.",
