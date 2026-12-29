@@ -269,16 +269,16 @@ export async function runStart(args: StartArgs): Promise<void> {
   }
 
   const projectsModule = createProjectsModule(STATE_DIR);
-  const project = resolveStartProject(
-    args.project,
-    projectsModule,
-    args["no-project"] ? undefined : projectsModule,
-  );
-
   const store = createStateModule(STATE_DIR);
   const now = Date.now();
+  let project: string;
 
   try {
+    project = resolveStartProject(
+      args.project,
+      projectsModule,
+      args["no-project"] ? undefined : projectsModule,
+    );
     initTimer({ store, durationMs, now, project, force: args.force === true });
     if (project !== UNASSIGNED_PROJECT) {
       projectsModule.writeLastProject(project);

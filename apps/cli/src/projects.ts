@@ -8,6 +8,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
+import { parseRow, readIfThere, replaceFile, type Row } from "./files.js";
 
 const UNASSIGNED = "(unassigned)";
 
@@ -47,6 +48,10 @@ export interface ProjectRecord {
   color?: string;
 }
 
+function isProject(row: unknown): row is ProjectRecord {
+  return typeof (row as Row | null)?.name === "string";
+}
+
 interface ProjectsFile {
   projects: ProjectRecord[];
 }
@@ -59,25 +64,28 @@ export function createProjectsModule(stateDir: string) {
   const projectsFile = join(stateDir, "projects.json");
   const lastProjectFile = join(stateDir, "last-project.json");
 
+  /** For showing. A damaged file counts as empty here, but never when writing. */
   function readProjects(): ProjectRecord[] {
-    try {
-      const raw = readFileSync(projectsFile, "utf8");
-      const data = JSON.parse(raw) as ProjectsFile;
-      return data.projects ?? [];
-    } catch {
-      return [];
+    const data = parseRow(readIfThere(projectsFile) ?? "");
+    return Array.isArray(data?.projects) ? data.projects.filter(isProject) : [];
+  }
+
+  /** For changing. Throws rather than let a damaged list be replaced by an empty one. */
+  function loadProjects(): ProjectRecord[] {
+    const raw = readIfThere(projectsFile);
+    if (raw === null) return [];
+    const projects = parseRow(raw)?.projects;
+    if (!Array.isArray(projects) || !projects.every(isProject)) {
+      throw new Error(
+        `Can't read the project list, so nothing was changed. Fix or move away ${projectsFile}`,
+      );
     }
+    return projects;
   }
 
   function writeProjects(projects: ProjectRecord[]): void {
-    mkdirSync(stateDir, { recursive: true });
-    const tmp = join(
-      tmpdir(),
-      `pmdr-projects-${randomBytes(6).toString("hex")}.json`,
-    );
     const data: ProjectsFile = { projects };
-    writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
-    renameSync(tmp, projectsFile);
+    replaceFile(projectsFile, JSON.stringify(data, null, 2));
   }
 
   function isUnassigned(name: string): boolean {
@@ -96,7 +104,7 @@ export function createProjectsModule(stateDir: string) {
     if (isUnassigned(trimmed)) {
       throw new Error(`"${UNASSIGNED}" is a reserved sentinel and cannot be used as a project name`);
     }
-    const projects = readProjects();
+    const projects = loadProjects();
     const normalized = trimmed.toLowerCase();
     const existing = projects.find((p) => p.name.toLowerCase() === normalized);
     if (existing) return existing;
@@ -112,7 +120,7 @@ export function createProjectsModule(stateDir: string) {
 
   function archiveProject(name: string): void {
     const normalized = name.trim().toLowerCase();
-    const projects = readProjects();
+    const projects = loadProjects();
     const idx = projects.findIndex((p) => p.name.toLowerCase() === normalized);
     if (idx === -1) return;
     projects[idx]!.archived = true;
@@ -121,7 +129,7 @@ export function createProjectsModule(stateDir: string) {
 
   function unarchiveProject(name: string): void {
     const normalized = name.trim().toLowerCase();
-    const projects = readProjects();
+    const projects = loadProjects();
     const idx = projects.findIndex((p) => p.name.toLowerCase() === normalized);
     if (idx === -1) return;
     projects[idx]!.archived = false;
@@ -145,7 +153,7 @@ export function createProjectsModule(stateDir: string) {
       throw new Error(`"${UNASSIGNED}" is a reserved sentinel and cannot be used as a project name`);
     }
 
-    const projects = readProjects();
+    const projects = loadProjects();
     const oldNorm = oldTrimmed.toLowerCase();
     const newNorm = newTrimmed.toLowerCase();
 
@@ -169,7 +177,7 @@ export function createProjectsModule(stateDir: string) {
     if (isUnassigned(trimmed)) {
       throw new Error(`"${UNASSIGNED}" is a reserved sentinel and cannot have a colour`);
     }
-    const projects = readProjects();
+    const projects = loadProjects();
     const normalized = trimmed.toLowerCase();
     const idx = projects.findIndex((p) => p.name.toLowerCase() === normalized);
     if (idx === -1) {
