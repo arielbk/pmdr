@@ -3,7 +3,6 @@ import {
   writeFileSync,
   unlinkSync,
   mkdirSync,
-  appendFileSync,
   renameSync,
   openSync,
   closeSync,
@@ -13,6 +12,15 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { createConfigModule } from "./config.js";
+import {
+  appendRow,
+  errorCode,
+  isNotPermitted,
+  readLines,
+  readRows,
+  saveLines,
+  toLine,
+} from "./files.js";
 
 export interface StateRecord {
   startedAt: number;
@@ -105,6 +113,16 @@ export interface NoteRecord {
   phase: string;
 }
 
+function isCompletion<T extends object>(row: T): row is T & CompletionRecord {
+  const { completedAt, durationMs } = row as Partial<CompletionRecord>;
+  return Number.isFinite(completedAt) && Number.isFinite(durationMs);
+}
+
+function isNote<T extends object>(row: T): row is T & NoteRecord {
+  const { at, text } = row as Partial<NoteRecord>;
+  return Number.isFinite(at) && typeof text === "string";
+}
+
 export function deriveState({
   file,
   now,
@@ -138,45 +156,25 @@ export function createStateModule(
   const config = options.config ?? createConfigModule();
 
   function appendEvent(event: EventRecord): void {
-    mkdirSync(stateDir, { recursive: true });
     const row: EventRecord = {
       type: event.type,
       at: event.at,
       id: event.id,
       ...(event.project !== undefined ? { project: event.project } : {}),
     };
-    appendFileSync(eventsFile, JSON.stringify(row) + "\n", "utf8");
+    appendRow(eventsFile, row);
   }
 
   function readEvents(): EventRecord[] {
-    try {
-      const raw = readFileSync(eventsFile, "utf8");
-      return raw
-        .trim()
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as EventRecord);
-    } catch {
-      return [];
-    }
+    return readRows(eventsFile) as unknown as EventRecord[];
   }
 
   function appendNote(note: NoteRecord): void {
-    mkdirSync(stateDir, { recursive: true });
-    appendFileSync(notesFile, JSON.stringify(note) + "\n", "utf8");
+    appendRow(notesFile, note);
   }
 
   function readNotes(): NoteRecord[] {
-    try {
-      const raw = readFileSync(notesFile, "utf8");
-      return raw
-        .trim()
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as NoteRecord);
-    } catch {
-      return [];
-    }
+    return readRows(notesFile).filter(isNote);
   }
 
   function readState(): StateRecord | null {
@@ -208,22 +206,11 @@ export function createStateModule(
   }
 
   function readCompletions(): CompletionRecord[] {
-    try {
-      const raw = readFileSync(completionsFile, "utf8");
-      return raw
-        .trim()
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as CompletionRecord);
-    } catch {
-      return [];
-    }
+    return readRows(completionsFile).filter(isCompletion);
   }
 
   function appendCompletion(record: CompletionWrite): void {
-    mkdirSync(stateDir, { recursive: true });
-    const line = JSON.stringify(record) + "\n";
-    appendFileSync(completionsFile, line, "utf8");
+    appendRow(completionsFile, record);
   }
 
   function countTodayFocusBlocks(now: number): number {
@@ -270,11 +257,10 @@ export function createStateModule(
         closeSync(openSync(advanceLockFile, "wx"));
         break;
       } catch (e) {
-        const code = (e as NodeJS.ErrnoException).code ?? "";
         // Can't write here, as in an agent's sandbox. Go on without the lock:
         // clearing a finished break quietly does nothing, and status still reads.
-        if (["EACCES", "EPERM", "EROFS"].includes(code)) return fn();
-        if (code !== "EEXIST") throw e;
+        if (isNotPermitted(e)) return fn();
+        if (errorCode(e) !== "EEXIST") throw e;
       }
       try {
         const age = Math.abs(Date.now() - statSync(advanceLockFile).mtimeMs);
@@ -283,7 +269,7 @@ export function createStateModule(
           continue;
         }
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        if (errorCode(e) !== "ENOENT") throw e;
         continue; // released in the meantime
       }
       sleepSync(5);
@@ -367,24 +353,17 @@ export function createStateModule(
     }
   }
 
+  /** Changes only the matching rows. Every other line, readable or not, stays as it is. */
   function rewriteCompletionProject(oldName: string, newName: string): void {
-    const completions = readCompletions();
     const oldNorm = oldName.trim().toLowerCase();
-    const newTrimmed = newName.trim();
-    const updated = completions.map((c) => {
-      if ((c.project ?? "").toLowerCase() === oldNorm) {
-        return { ...c, project: newTrimmed };
-      }
-      return c;
-    });
-    mkdirSync(stateDir, { recursive: true });
-    const tmp = join(
-      tmpdir(),
-      `pmdr-completions-${randomBytes(6).toString("hex")}.jsonl`,
+    const project = newName.trim();
+    const before = readLines(completionsFile);
+    const after = before.map((line) =>
+      typeof line.row?.project === "string" && line.row.project.toLowerCase() === oldNorm
+        ? toLine({ ...line.row, project })
+        : line,
     );
-    const content = updated.map((c) => JSON.stringify(c)).join("\n");
-    writeFileSync(tmp, content.length > 0 ? content + "\n" : "", "utf8");
-    renameSync(tmp, completionsFile);
+    saveLines(completionsFile, before, after);
   }
 
   function readToday(now: number): Record<string, CompletionRecord[]> {

@@ -83,6 +83,8 @@ export function renameProjectLogic(
   oldName: string,
   newName: string,
 ): ProjectRecord {
+  // Throws if the sessions can't be read, before the project gets a name they don't have.
+  stateStore.readCompletions();
   const record = projectsStore.renameProject(oldName, newName);
   stateStore.rewriteCompletionProject(oldName, newName);
   return record;
